@@ -1,16 +1,19 @@
 #!/usr/bin/env tsx
-import { input, select, checkbox, confirm } from '@inquirer/prompts';
-import { resolve, join, dirname } from 'node:path';
-import { writeFileSync, mkdirSync, existsSync, readdirSync, chmodSync } from 'node:fs';
+import { input, select, checkbox, confirm, Separator } from '@inquirer/prompts';
+import { resolve, relative } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
 import {
 	generateProject,
 	registerAllManifests,
 	resolveFeatures,
 	featureDefinitions,
 	presets,
-	getManifests
+	deriveNames,
+	validateProjectName,
+	validateBasePort,
+	DEFAULT_BASE_PORT
 } from '@netrock/core';
-import { createFsSource } from '@netrock/core/node';
+import { createFsSource, writeProject } from '@netrock/core/node';
 import type { FeatureId, FeatureGroup } from '@netrock/core';
 
 const groupLabels: Record<FeatureGroup, string> = {
@@ -34,17 +37,21 @@ async function main(): Promise<void> {
 
 	// 1. Project name
 	const projectName = await input({
-		message: 'Project name (kebab-case)',
-		default: 'my-app',
-		validate: (value) => {
-			if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(value)) {
-				return 'Must be kebab-case (e.g. my-app, cool-project)';
-			}
-			return true;
-		}
+		message: 'Project name (PascalCase, e.g. Acme; my-app becomes MyApp)',
+		default: 'MyApp',
+		validate: (value) => validateProjectName(value) ?? true
 	});
 
-	// 2. Preset or custom
+	// 2. Base port
+	const portAnswer = await input({
+		message: `Base port (the stack uses base to base+10)`,
+		default: String(DEFAULT_BASE_PORT),
+		validate: (value) =>
+			/^\d+$/.test(value.trim()) ? (validateBasePort(Number(value)) ?? true) : 'Enter a number'
+	});
+	const basePort = Number(portAnswer.trim());
+
+	// 3. Preset or custom
 	const mode = await select({
 		message: 'Configuration',
 		choices: [
@@ -57,6 +64,7 @@ async function main(): Promise<void> {
 	});
 
 	let selectedFeatures: Set<FeatureId>;
+	let featureOptions: Map<FeatureId, Set<string>> | undefined;
 
 	if (mode === 'custom') {
 		// Group features for the picker
@@ -65,7 +73,7 @@ async function main(): Promise<void> {
 			if (groupFeatures.length === 0) return [];
 
 			return [
-				{ name: groupLabels[group], value: '' as FeatureId, disabled: '---' as const },
+				new Separator(groupLabels[group]),
 				...groupFeatures.map((f) => ({
 					name: `${f.name} - ${f.description}`,
 					value: f.id,
@@ -81,20 +89,48 @@ async function main(): Promise<void> {
 		});
 
 		selectedFeatures = resolveFeatures(new Set(picked));
+
+		// Sub-options (e.g. OAuth providers) for selected features that have them
+		featureOptions = new Map();
+		for (const definition of featureDefinitions) {
+			if (!definition.options || !selectedFeatures.has(definition.id)) continue;
+			const opts = await checkbox({
+				message: `${definition.name}: options`,
+				choices: definition.options.map((o) => ({
+					name: o.name,
+					value: o.id,
+					checked: o.defaultEnabled
+				})),
+				validate: (items) => (items.length > 0 ? true : 'Pick at least one')
+			});
+			featureOptions.set(definition.id, new Set(opts));
+		}
 	} else {
 		const preset = presets.find((p) => p.id === mode);
-		selectedFeatures = resolveFeatures(new Set(preset!.features));
+		if (!preset) throw new Error(`Unknown preset: ${mode}`);
+		selectedFeatures = resolveFeatures(new Set(preset.features));
+		featureOptions = new Map();
+		for (const [id, opts] of Object.entries(preset.featureOptions ?? {})) {
+			if (opts) featureOptions.set(id as FeatureId, new Set(opts));
+		}
+
+		const withFrontend = await confirm({
+			message: 'Include the SvelteKit frontend?',
+			default: true
+		});
+		if (withFrontend)
+			selectedFeatures = resolveFeatures(new Set([...selectedFeatures, 'frontend']));
 	}
 
-	// 3. Output directory
-	const defaultDir = resolve('output', projectName);
+	// 4. Output directory
+	const defaultDir = resolve('output', deriveNames(projectName).pascalCase);
 	const outputDir = await input({
 		message: 'Output directory',
 		default: defaultDir
 	});
 	const resolvedOutput = resolve(outputDir);
 
-	// 4. Check if directory exists and has files
+	// 5. Check if directory exists and has files
 	if (existsSync(resolvedOutput) && readdirSync(resolvedOutput).length > 0) {
 		const overwrite = await confirm({
 			message: `${resolvedOutput} is not empty. Overwrite?`,
@@ -106,38 +142,31 @@ async function main(): Promise<void> {
 		}
 	}
 
-	// 5. Generate
+	// 6. Generate
 	console.log('\nGenerating...\n');
 
 	registerAllManifests();
 	const templatesDir = resolve(import.meta.dirname!, '..', 'templates');
 	const source = createFsSource(templatesDir);
 
-	const result = generateProject({ projectName, features: selectedFeatures }, source);
+	const result = generateProject(
+		{ projectName, features: selectedFeatures, featureOptions, basePort },
+		source
+	);
 
-	for (const file of result.files) {
-		const fullPath = join(resolvedOutput, file.path);
-		mkdirSync(dirname(fullPath), { recursive: true });
-		writeFileSync(fullPath, file.content, 'utf-8');
-		if (file.path.endsWith('.sh')) {
-			chmodSync(fullPath, 0o755);
-		}
-	}
-	for (const file of result.binaryFiles) {
-		const fullPath = join(resolvedOutput, file.path);
-		mkdirSync(dirname(fullPath), { recursive: true });
-		writeFileSync(fullPath, file.data);
-	}
+	writeProject(result, resolvedOutput);
 
-	// 6. Summary
+	// 7. Summary
 	const effectiveSet = new Set(result.summary.enabledFeatures);
 	const skipped = [...selectedFeatures].filter((f) => !effectiveSet.has(f));
 	const featureNames = featureDefinitions.filter((f) => effectiveSet.has(f.id)).map((f) => f.name);
 
-	console.log(`Project:    ${result.names.pascalCase}`);
+	const { ports } = result;
+	console.log(`Project:    ${result.names.pascalCase} (slug ${result.names.kebabCase})`);
 	console.log(`Output:     ${resolvedOutput}`);
 	console.log(`Files:      ${result.summary.totalFiles}`);
 	console.log(`Features:   ${featureNames.join(', ')}`);
+	console.log(`Ports:      ${ports.base}-${ports.resourceService}`);
 
 	if (skipped.length > 0) {
 		const skippedNames = featureDefinitions
@@ -145,19 +174,30 @@ async function main(): Promise<void> {
 			.map((f) => f.name);
 		console.log(`\nSkipped (not yet implemented): ${skippedNames.join(', ')}`);
 	}
-	console.log();
 
-	console.log('Next steps:\n');
-	console.log(`  cd ${outputDir}`);
-	if (effectiveSet.has('aspire')) {
-		console.log('  dotnet run --project src/backend/*.AppHost');
+	const repoRoot = resolve(import.meta.dirname!, '..');
+	const insideRepo = !relative(repoRoot, resolvedOutput).startsWith('..');
+	const cdPath = relative(process.cwd(), resolvedOutput) || '.';
+	console.log('\nNext steps:\n');
+	console.log(`  cd ${cdPath.includes(' ') ? `"${cdPath}"` : cdPath}`);
+	if (insideRepo) {
+		console.log('  ./setup.sh --no-commit   (inside the netrock-cli repository: move the project');
+		console.log('                           to its own folder to get a git repository and commit)');
 	} else {
-		console.log(`  dotnet build src/backend/${result.names.pascalCase}.slnx`);
-		console.log(`  dotnet run --project src/backend/${result.names.pascalCase}.WebApi`);
+		console.log('  ./setup.sh               (Windows: pwsh ./setup.ps1)');
 	}
+	console.log('');
+	console.log(
+		'  setup restores, builds, creates the initial migration, runs the tests and commits.'
+	);
+	console.log('  Then start everything (Docker must be running):');
+	console.log(`  dotnet run --project src/backend/${result.names.pascalCase}.AppHost`);
+	console.log('');
 	if (effectiveSet.has('frontend')) {
-		console.log('  cd src/frontend && pnpm install && pnpm dev');
+		console.log(`  Frontend          http://localhost:${ports.frontend}`);
 	}
+	console.log(`  API reference     http://localhost:${ports.api}/scalar`);
+	console.log(`  Aspire dashboard  https://localhost:${ports.dashboard}`);
 	console.log();
 }
 
