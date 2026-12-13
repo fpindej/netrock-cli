@@ -88,8 +88,13 @@ src/
 │   └── utils/         # Pure utility functions
 ├── messages/          # i18n translation files ({locale}/*.json per feature)
 └── routes/
+<!-- @feature auth -->
     ├── (app)/         # Authenticated routes
     ├── (public)/      # Public routes (login)
+<!-- @end -->
+<!-- @feature !auth -->
+    ├── (app)/         # App shell routes
+<!-- @end -->
     └── api/           # API proxy routes
 ```
 
@@ -132,7 +137,13 @@ For example, to remove the profile feature entirely:
 ```typescript
 import { browserClient } from '$lib/api';
 
+<!-- @feature auth -->
 const { response, data, error } = await browserClient.GET('/api/users/me');
+<!-- @end -->
+<!-- @feature !auth -->
+// Paths and types come from the generated v1.d.ts; add an endpoint, then regenerate it
+const { response, data, error } = await browserClient.GET('/api/v1/your-resource');
+<!-- @end -->
 ```
 
 **Translations** - Use Paraglide with type-safe keys:
@@ -142,7 +153,12 @@ const { response, data, error } = await browserClient.GET('/api/users/me');
 	import * as m from '$lib/paraglide/messages';
 </script>
 
+<!-- @feature auth -->
 <h1>{m.auth_login_title()}</h1>
+<!-- @end -->
+<!-- @feature !auth -->
+<h1>{m.nav_dashboard()}</h1>
+<!-- @end -->
 ```
 
 **Styling** - Use Tailwind with logical properties for RTL support:
