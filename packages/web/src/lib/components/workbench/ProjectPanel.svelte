@@ -63,14 +63,7 @@
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
-	let nextSteps = $derived(
-		getNextSteps({
-			names: config.names,
-			ports: config.ports,
-			features: config.resolved,
-			superuserEmail: config.superuserErrors.email ? undefined : config.superuser.email
-		})
-	);
+	let nextSteps = $derived(workbench.downloaded ? getNextSteps(workbench.downloaded) : null);
 
 	function shareUrl(): string {
 		const qs = encodeConfig(config.config);
@@ -224,10 +217,10 @@
 			<p class="text-text-muted text-caption">Built in your browser. Nothing is uploaded.</p>
 		</div>
 
-		{#if workbench.view === 'next'}
+		{#if workbench.view === 'next' && workbench.downloaded && nextSteps}
 			<section aria-labelledby="next-steps-title" class="border-border-subtle border-t pt-4">
 				<h3 id="next-steps-title" tabindex="-1" class="text-text text-h3 font-semibold">
-					Next steps for {kebab}
+					Next steps for {workbench.downloaded.names.kebabCase}
 				</h3>
 				<div class="mt-3">
 					<NextSteps steps={nextSteps} variant="panel" idPrefix="panel-os" />

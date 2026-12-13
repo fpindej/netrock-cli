@@ -5,6 +5,7 @@ import {
 	layers,
 	type FeatureId,
 	type LayerId,
+	type NextStepsInput,
 	type ProjectNames
 } from '@netrock/core';
 import { announcer } from '#lib/announce.svelte.ts';
@@ -97,6 +98,8 @@ class WorkbenchState {
 	/** Files added by the last change, tagged in the tree. */
 	added = $state.raw<ReadonlySet<string>>(new Set());
 	layerRows = $state.raw<LayerRow[] | null>(null);
+	/** The project as it was downloaded, for the panel's next steps. Later edits do not change it. */
+	downloaded = $state.raw<NextStepsInput | null>(null);
 	/** OS tab of the next steps, shared by the panel and the Run it section. */
 	os = $state<'posix' | 'windows'>('posix');
 
@@ -347,9 +350,16 @@ class WorkbenchState {
 		}
 		this.blockMessage = null;
 		const kebab = config.names.kebabCase;
+		const downloaded: NextStepsInput = {
+			names: config.names,
+			ports: config.ports,
+			features: new Set(config.resolved),
+			superuserEmail: config.superuser.email
+		};
 		announcer.say(`Building ${kebab}.zip.`);
 		const ok = await engine.download(config.zipConfig(), `${kebab}.zip`);
 		if (!ok) return;
+		this.downloaded = downloaded;
 		const size = engine.lastZipBytes === null ? '' : `, ${formatBytes(engine.lastZipBytes)}`;
 		announcer.say(() => `${kebab}.zip downloaded, ${this.files.files} files${size}.`);
 		this.view = 'next';
