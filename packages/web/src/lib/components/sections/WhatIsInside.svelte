@@ -18,6 +18,12 @@
 		return tile.gates.filter((id) => !config.resolved.has(id));
 	}
 
+	function status(tile: Capability): 'all' | 'some' | 'none' {
+		const count = missing(tile).length;
+		if (count === 0) return 'all';
+		return count === tile.gates.length ? 'none' : 'some';
+	}
+
 	function addLabel(tile: Capability): string {
 		return `Add ${joinList(missing(tile).map((id) => getFeature(id)?.name ?? id))}`;
 	}
@@ -58,7 +64,7 @@
 			{#each capabilities as tile (tile.id)}
 				<CapabilityTile
 					{tile}
-					inProject={missing(tile).length === 0}
+					status={status(tile)}
 					addLabel={addLabel(tile)}
 					netrockVersion={stats.netrockVersion}
 					onadd={() => add(tile)}

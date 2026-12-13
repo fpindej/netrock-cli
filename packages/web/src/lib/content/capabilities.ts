@@ -7,7 +7,7 @@ export interface Capability {
 	id: CapabilityId;
 	title: string;
 	body: string;
-	/** Features that must all be on for the tile to count as in the project. */
+	/** Every feature the body describes: all on is in the project, some on is partly. */
 	gates: FeatureId[];
 	/** Template paths, validated at build. */
 	proofs: string[];
@@ -22,13 +22,13 @@ export const capabilities: Capability[] = [
 	tile(
 		'auth',
 		'Auth and security',
-		['auth'],
+		['auth', '2fa', 'oauth', 'captcha'],
 		'HttpOnly cookie sessions with rotating refresh tokens and reuse detection, TOTP two-factor with recovery codes, 10 OAuth providers with encrypted credentials, Turnstile captcha, rate limits, PII masked on the server.'
 	),
 	tile(
 		'admin',
 		'Roles and admin',
-		['admin'],
+		['admin', 'audit'],
 		'Users and roles as ordered levels with drag-and-drop placement, atomic permissions enforced on the server, Tenant and Platform role scopes, and a per-user audit trail.'
 	),
 	tile(
@@ -46,7 +46,7 @@ export const capabilities: Capability[] = [
 	tile(
 		'files',
 		'Files and media',
-		['file-storage'],
+		['file-storage', 'avatars'],
 		'S3-compatible storage with RustFS locally, plus avatar uploads stored as WebP with the longest side capped at 512px.'
 	),
 	tile(
@@ -64,7 +64,7 @@ export const capabilities: Capability[] = [
 	tile(
 		'claude',
 		'Claude Code setup',
-		['claude'],
+		['claude', 'claude-skills'],
 		`CLAUDE.md and FILEMAP.md for context, ${stats.rulesCount} path-scoped rules files, ${stats.agentsCount} agents, ${stats.skillsCount} skills such as /new-endpoint, /new-entity and /verify, a ship-pr workflow and lifecycle hooks. Leave it off and no .claude folder ships.`
 	)
 ];

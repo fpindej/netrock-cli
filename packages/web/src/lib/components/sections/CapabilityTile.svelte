@@ -5,14 +5,15 @@
 
 	interface Props {
 		tile: Capability;
-		inProject: boolean;
-		/** Button text when the tile is not selected, e.g. "Add File storage". */
+		/** How many of the tile's features are on: all, some or none. */
+		status: 'all' | 'some' | 'none';
+		/** Button text for the missing features, e.g. "Add File storage". */
 		addLabel: string;
 		netrockVersion: string;
 		onadd: () => void;
 	}
 
-	let { tile, inProject, addLabel, netrockVersion, onadd }: Props = $props();
+	let { tile, status, addLabel, netrockVersion, onadd }: Props = $props();
 
 	/** Last path segment, keeping the trailing slash of folders. */
 	function shortPath(path: string): string {
@@ -51,16 +52,23 @@
 	<div
 		class="border-border-subtle mt-auto flex min-h-11 flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3"
 	>
-		{#if inProject}
+		{#if status === 'all'}
 			<p class="text-small text-success inline-flex items-center gap-1.5">
 				<Icon name="check" />
 				In your project
 			</p>
 		{:else}
-			<p class="text-small text-text-muted inline-flex items-center gap-1.5">
-				<Icon name="minus" />
-				Not selected
-			</p>
+			{#if status === 'some'}
+				<p class="text-small text-text-secondary inline-flex items-center gap-1.5">
+					<Icon name="check" />
+					Partly in your project
+				</p>
+			{:else}
+				<p class="text-small text-text-muted inline-flex items-center gap-1.5">
+					<Icon name="minus" />
+					Not selected
+				</p>
+			{/if}
 			<button
 				type="button"
 				onclick={onadd}
