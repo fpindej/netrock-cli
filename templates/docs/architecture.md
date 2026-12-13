@@ -281,7 +281,7 @@ The app runs as a single tenant, with seams for a tenancy layer.
 
 | Type | Layer | Role |
 |---|---|---|
-| `IRoleAuthorityResolver` | Infrastructure | Turns role assignments into roles, rank and permissions. Tokens, `/users/me`, hierarchy checks and role management read it. |
+| `IRoleAuthorityResolver` | Infrastructure | Turns role assignments into roles, rank and permissions. Tokens<!-- @feature admin -->, `/users/me`, hierarchy checks and role management<!-- @end --><!-- @feature !admin --> and `/users/me`<!-- @end --> read it. |
 | `PermissionEvaluator` | Application | Decides every permission check. |
 <!-- @feature admin -->
 | `PermissionEscalationGuard`, `IPlatformOperatorGuard` | Infrastructure | Enforce the invariants. |
