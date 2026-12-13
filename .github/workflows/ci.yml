@@ -39,6 +39,9 @@ jobs:
       - name: Web check
         run: pnpm --filter @netrock/web check
 
+      - name: Web tests
+        run: pnpm --filter @netrock/web test
+
       - name: Web build
         run: pnpm --filter @netrock/web build
 
