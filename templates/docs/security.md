@@ -443,7 +443,7 @@ The backend validates every request with FluentValidation, even when <!-- @featu
 <!-- @feature auth -->
 ### Data Protection key ring
 
-Identity signs password reset, email verification and invitation tokens with the ASP.NET Data Protection key ring, stored in `auth.DataProtectionKeys` under a fixed application name that changes only when the project is renamed. Links therefore survive redeploys and validate on every instance. Changing the name or deleting the rows invalidates every outstanding link.
+Identity signs password reset<!-- @feature !admin --> and email verification<!-- @end --><!-- @feature admin -->, email verification and invitation<!-- @end --> tokens with the ASP.NET Data Protection key ring, stored in `auth.DataProtectionKeys` under a fixed application name that changes only when the project is renamed. Links therefore survive redeploys and validate on every instance. Changing the name or deleting the rows invalidates every outstanding link.
 
 > **Unencrypted at rest: you decide.** Anyone who can read `auth.DataProtectionKeys` can forge Identity tokens for any user, so database read access is as sensitive as the signing key itself.
 

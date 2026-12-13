@@ -236,7 +236,7 @@ Browser requests reach the API through the SvelteKit proxy, which sets `X-Forwar
 <!-- @feature auth -->
 ### Data Protection Keys
 
-Reset, verification and invitation links are signed with keys in `auth.DataProtectionKeys` (in the `Initial` migration), so they survive redeploys and work across instances. The keys are stored unencrypted: restrict database read access or encrypt them at rest with a certificate or KMS. See [Security](security.md#data-protection--audit).
+Reset<!-- @feature !admin --> and verification<!-- @end --><!-- @feature admin -->, verification and invitation<!-- @end --> links are signed with keys in `auth.DataProtectionKeys` (in the `Initial` migration), so they survive redeploys and work across instances. The keys are stored unencrypted: restrict database read access or encrypt them at rest with a certificate or KMS. See [Security](security.md#data-protection--audit).
 
 <details>
 <summary>Project initialized before the table existed</summary>
