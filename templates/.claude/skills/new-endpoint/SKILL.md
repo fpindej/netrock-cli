@@ -52,11 +52,11 @@ Return a typed response: `Ok(response)` or `Created(string.Empty, response)`.
 - A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/`, registered in the `options.ConstraintMap` block of `Program.cs` (example: `{jobId:jobId}` in `JobsController.cs`).
 <!-- @end -->
 <!-- @feature !auth -->
-- A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/`, registered with `options.ConstraintMap.Add(...)` in the `AddRouting` call of `Program.cs`.
+- A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/` (create the folder if it does not exist yet), registered with `options.ConstraintMap.Add(...)` in the `AddRouting` call of `Program.cs`.
 <!-- @end -->
 <!-- @end -->
 <!-- @feature !jobs -->
-- A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/`, registered with `options.ConstraintMap.Add(...)` in the `AddRouting` call of `Program.cs`.
+- A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/` (create the folder if it does not exist yet), registered with `options.ConstraintMap.Add(...)` in the `AddRouting` call of `Program.cs`.
 <!-- @end -->
 - A new service interface used by a controller gets a Substitute property on `src/backend/tests/MyProject.Api.Tests/Fixtures/CustomWebApplicationFactory.cs`, is swapped in its service registration, and is cleared in `ResetMocks()`.
 <!-- @feature auth -->
