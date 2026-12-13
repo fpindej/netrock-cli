@@ -1,4 +1,5 @@
 // @feature auth
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 // @end
 using Microsoft.EntityFrameworkCore;
@@ -16,14 +17,20 @@ using MyProject.Infrastructure.Persistence.Extensions;
 namespace MyProject.Infrastructure.Persistence;
 
 /// <summary>
-/// Application database context.
+// @feature auth
+/// Application database context extending <see cref="IdentityDbContext{TUser, TRole, TKey}"/>
+/// with refresh token storage, the ASP.NET Data Protection key ring, and custom model configuration.
+// @end
+// @feature !auth
+/// Application database context with custom model configuration.
+// @end
 /// </summary>
 // @feature !auth
 internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options) : DbContext(options)
 // @end
 // @feature auth
 internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options)
-    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
+    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options), IDataProtectionKeyContext
 // @end
 {
     // @feature auth
@@ -73,9 +80,28 @@ internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options)
     public DbSet<ExternalProviderConfig> ExternalProviderConfigs { get; set; }
     // @end
 
+    // @feature auth
     /// <summary>
-    /// Configures the model by applying all entity configurations from this assembly
+    /// Gets or sets the ASP.NET Data Protection key ring, shared by every API instance so that
+    /// Identity tokens (password reset, email verification, invitations) survive redeploys.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+    // @end
+
+    /// <summary>
+    // @feature auth
+    /// Configures the model by applying all <see cref="IEntityTypeConfiguration{TEntity}"/> from this assembly,
+    /// the auth schema, and fuzzy search extensions.
+    /// <para>
+    /// Role seed data is handled at runtime by <see cref="Extensions.ApplicationBuilderExtensions.InitializeDatabaseAsync"/>
+    /// via <c>RoleManager</c>, which correctly handles normalization.
+    /// See <see cref="MyProject.Application.Identity.Constants.AppRoles"/>.
+    /// </para>
+    // @end
+    // @feature !auth
+    /// Configures the model by applying all <see cref="IEntityTypeConfiguration{TEntity}"/> from this assembly
     /// and fuzzy search extensions.
+    // @end
     /// </summary>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

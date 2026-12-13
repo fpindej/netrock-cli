@@ -1,7 +1,7 @@
 // @feature auth
 import type { components } from '$lib/api/v1';
-// @end
 
+// @end
 declare global {
 	namespace App {
 		interface Locals {
@@ -14,8 +14,8 @@ declare global {
 			locale: string;
 		}
 	}
-
 	// @feature captcha
+
 	interface Window {
 		turnstile?: {
 			render: (container: HTMLElement, options: Record<string, unknown>) => string;

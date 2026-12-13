@@ -1,13 +1,15 @@
 <!-- @feature auth -->
 <script lang="ts">
 	import * as Card from '$lib/components/ui/card';
-	import { Sparkles, UserPen, Shield } from '@lucide/svelte';
 	// @feature admin
-	import { ShieldCheck } from '@lucide/svelte';
-	import { adminRoutes } from '$lib/config';
-	import { hasAnyPermission } from '$lib/utils';
+	import { Sparkles, UserPen, Shield, ShieldCheck } from '@lucide/svelte';
+	import { getAdminSections } from '$lib/config';
+	// @end
+	// @feature !admin
+	import { Sparkles, UserPen, Shield } from '@lucide/svelte';
 	// @end
 	import * as m from '$lib/paraglide/messages';
+	// @feature admin
 	import type { User } from '$lib/types';
 
 	interface Props {
@@ -16,12 +18,9 @@
 
 	let { user }: Props = $props();
 
-	// @feature admin
-	let hasAdminAccess = $derived(
-		hasAnyPermission(
-			user,
-			Object.values(adminRoutes).map((r) => r.permission)
-		)
+	// The admin tip describes the Administration section, so it shows only to users who may open it.
+	let hasAdministration = $derived(
+		getAdminSections(user).some((section) => section.scope === 'Tenant')
 	);
 	// @end
 </script>
@@ -38,7 +37,7 @@
 	</Card.Header>
 	<Card.Content>
 		<!-- @feature admin -->
-		<div class="grid gap-4 text-sm sm:grid-cols-2" class:lg:grid-cols-3={hasAdminAccess}>
+		<div class="grid gap-4 text-sm sm:grid-cols-2" class:lg:grid-cols-3={hasAdministration}>
 		<!-- @end -->
 		<!-- @feature !admin -->
 		<div class="grid gap-4 text-sm sm:grid-cols-2">
@@ -52,7 +51,7 @@
 				<span class="text-muted-foreground">{m.dashboard_guide_security()}</span>
 			</div>
 			<!-- @feature admin -->
-			{#if hasAdminAccess}
+			{#if hasAdministration}
 				<div class="flex items-start gap-3">
 					<ShieldCheck class="mt-0.5 size-4 shrink-0 text-primary" />
 					<span class="text-muted-foreground">{m.dashboard_guide_admin()}</span>

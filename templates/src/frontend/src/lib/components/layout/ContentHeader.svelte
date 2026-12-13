@@ -5,44 +5,96 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { breadcrumbState } from '$lib/state/breadcrumb.svelte';
-	import { routes } from '$lib/config';
 	// @feature admin
-	import { adminRoutes } from '$lib/config';
+	import { adminRoutes, routes } from '$lib/config';
+	// @end
+	// @feature !admin
+	import { routes } from '$lib/config';
 	// @end
 	import * as m from '$lib/paraglide/messages';
 
 	const segmentLabels: Record<string, () => string> = {
+		// @feature auth
 		dashboard: m.nav_dashboard,
+		// @end
+		// @feature !auth
+		dashboard: m.nav_dashboard
+		// @end
 		// @feature auth
 		profile: m.nav_profile,
+		// @feature admin
 		settings: m.nav_settings,
+		// @end
+		// @feature !admin
+		settings: m.nav_settings
+		// @end
 		// @end
 		// @feature admin
 		users: m.nav_adminUsers,
-		roles: m.nav_adminRoles,
 		// @feature jobs
+		roles: m.nav_adminRoles,
+		// @end
+		// @feature !jobs
+		// @feature oauth
+		roles: m.nav_adminRoles,
+		// @end
+		// @feature !oauth
+		roles: m.nav_adminRoles
+		// @end
+		// @end
+		// @feature jobs
+		// @feature oauth
 		jobs: m.nav_adminJobs,
 		// @end
+		// @feature !oauth
+		jobs: m.nav_adminJobs
+		// @end
+		// @end
 		// @feature oauth
-		'oauth-providers': m.nav_adminOAuthProviders,
+		'oauth-providers': m.nav_adminOAuthProviders
 		// @end
 		// @end
 	};
 
 	const segmentHrefs: Record<string, string> = {
+		// @feature auth
 		dashboard: resolve(routes.dashboard),
+		// @end
+		// @feature !auth
+		dashboard: resolve(routes.dashboard)
+		// @end
 		// @feature auth
 		profile: resolve(routes.profile),
+		// @feature admin
 		settings: resolve(routes.settings),
+		// @end
+		// @feature !admin
+		settings: resolve(routes.settings)
+		// @end
 		// @end
 		// @feature admin
 		users: resolve(adminRoutes.users.path),
-		roles: resolve(adminRoutes.roles.path),
 		// @feature jobs
+		roles: resolve(adminRoutes.roles.path),
+		// @end
+		// @feature !jobs
+		// @feature oauth
+		roles: resolve(adminRoutes.roles.path),
+		// @end
+		// @feature !oauth
+		roles: resolve(adminRoutes.roles.path)
+		// @end
+		// @end
+		// @feature jobs
+		// @feature oauth
 		jobs: resolve(adminRoutes.jobs.path),
 		// @end
+		// @feature !oauth
+		jobs: resolve(adminRoutes.jobs.path)
+		// @end
+		// @end
 		// @feature oauth
-		'oauth-providers': resolve(adminRoutes.oauthProviders.path),
+		'oauth-providers': resolve(adminRoutes.oauthProviders.path)
 		// @end
 		// @end
 	};
@@ -94,7 +146,7 @@
 		? 'flex h-10 shrink-0 items-center gap-2 border-b bg-background px-4 md:h-12'
 		: 'hidden h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:flex'}
 >
-	<SidebarTrigger class="hidden size-7 md:inline-flex" />
+	<SidebarTrigger class="hidden size-7 md:inline-flex pointer-coarse:size-11" />
 	<Separator orientation="vertical" class="hidden h-4 md:block" />
 	{#key page.url.pathname}
 		<Breadcrumb.Root class="motion-safe:duration-200 motion-safe:animate-in motion-safe:fade-in">

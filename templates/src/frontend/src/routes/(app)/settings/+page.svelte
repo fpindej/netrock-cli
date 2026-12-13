@@ -1,28 +1,75 @@
 <!-- @feature auth -->
 <script lang="ts">
 	import { PageHeader } from '$lib/components/common';
+	// @feature oauth
 	import {
 		ChangePasswordForm,
-		// @feature oauth
 		SetPasswordForm,
-		// @end
-		DeleteAccountDialog,
 		// @feature audit
+		DeleteAccountDialog,
+		// @end
+		// @feature !audit
+		// @feature 2fa
+		DeleteAccountDialog,
+		// @end
+		// @feature !2fa
+		DeleteAccountDialog
+		// @end
+		// @end
+		// @feature audit
+		// @feature 2fa
 		ActivityLog,
+		// @end
+		// @feature !2fa
+		ActivityLog
+		// @end
 		// @end
 		// @feature 2fa
 		TwoFactorCard
 		// @end
 	} from '$lib/components/settings';
+	// @end
+	// @feature !oauth
+	// @feature audit
+	// @feature 2fa
+	import {
+		ChangePasswordForm,
+		DeleteAccountDialog,
+		ActivityLog,
+		TwoFactorCard
+	} from '$lib/components/settings';
+	// @end
+	// @feature !2fa
+	import { ChangePasswordForm, DeleteAccountDialog, ActivityLog } from '$lib/components/settings';
+	// @end
+	// @end
+	// @feature !audit
+	// @feature 2fa
+	import { ChangePasswordForm, DeleteAccountDialog, TwoFactorCard } from '$lib/components/settings';
+	// @end
+	// @feature !2fa
+	import { ChangePasswordForm, DeleteAccountDialog } from '$lib/components/settings';
+	// @end
+	// @end
+	// @end
 	// @feature oauth
 	import { ConnectedAccountsCard } from '$lib/components/oauth';
 	// @end
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import * as m from '$lib/paraglide/messages';
+	// @feature 2fa
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+	// @end
+	// @feature !2fa
+	// @feature oauth
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+	// @end
+	// @end
 
 	// @feature 2fa
 	let twoFactorEnabled = $state(data.user.twoFactorEnabled ?? false);
@@ -52,16 +99,16 @@
 		<!-- @feature !oauth -->
 		<ChangePasswordForm />
 		<!-- @end -->
-
 		<!-- @feature 2fa -->
+
 		<TwoFactorCard bind:twoFactorEnabled />
 		<!-- @end -->
-
 		<!-- @feature oauth -->
+
 		<ConnectedAccountsCard bind:linkedProviders {hasPassword} />
 		<!-- @end -->
-
 		<!-- @feature audit -->
+
 		<ActivityLog />
 		<!-- @end -->
 

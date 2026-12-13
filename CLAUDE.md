@@ -6,8 +6,8 @@ Netrock CLI - TypeScript monorepo that generates .NET 10 Clean Architecture proj
 packages/core   Pure TS engine: feature graph, template processor, namespace substitution
 packages/web    SvelteKit static UI: feature picker, preset grid, ZIP download
 packages/cli    (future) CLI interface
-scripts/        generate.ts (interactive), generate-ci.ts (CI), audit.ts (matrix verification), deploy.sh
-templates/      846 template files - the .NET project skeleton with @feature conditional markers
+scripts/        generate.ts (interactive), generate-ci.ts (CI), parity.ts (diff vs netrock init), audit.ts (matrix verification), deploy.sh
+templates/      about 1070 template files - the netrock skeleton with @feature conditional markers
 ```
 
 ## Hard Rules
@@ -26,6 +26,8 @@ templates/      846 template files - the .NET project skeleton with @feature con
 - `@feature <id>` / `@end` comment markers gate content by feature
 - Supports `//`, `#`, `<!-- -->` comment styles
 - Negation: `@feature !id` includes content when feature is disabled
+- Conjunction: `@feature a+!b` includes content only when every term holds
+- Inline spans for one clause of a long line (Markdown table rows): `<!-- @feature id -->text<!-- @end -->` on a single line, no nesting; put the clause's separator inside the span
 - Files marked `templated: true` in manifests get marker processing
 - Files that become empty after processing are excluded from output
 - `MyProject` is the namespace placeholder, replaced during generation
@@ -57,17 +59,20 @@ pnpm tsx scripts/audit.ts
 
 ## Key Files
 
-| File                                               | Purpose                                    |
-| -------------------------------------------------- | ------------------------------------------ |
-| `packages/core/src/features/definitions.ts`        | Feature definitions with dependency graph  |
-| `packages/core/src/manifests/`                     | Per-feature file lists and templated flags |
-| `packages/core/src/engine/processor.ts`            | `@feature` marker processing logic         |
-| `packages/core/src/engine/generator.ts`            | Main generation entry point                |
-| `packages/core/src/presets/index.ts`               | Minimal, Standard, Full presets            |
-| `packages/web/src/lib/stores/generator.svelte.ts`  | Reactive UI state                          |
-| `packages/web/src/lib/components/StackStep.svelte` | Feature picker + preset grid               |
-| `.github/workflows/ci.yml`                         | Unit tests + dotnet build/test matrix      |
-| `scripts/deploy.sh`                                | Docker build + push to Docker Hub          |
+| File                                               | Purpose                                     |
+| -------------------------------------------------- | ------------------------------------------- |
+| `packages/core/src/features/definitions.ts`        | Feature definitions with dependency graph   |
+| `packages/core/src/manifests/`                     | Per-feature file lists and templated flags  |
+| `packages/core/src/engine/processor.ts`            | `@feature` marker processing logic          |
+| `packages/core/src/engine/generator.ts`            | Main generation entry point                 |
+| `packages/core/src/presets/index.ts`               | Minimal, Standard, Full presets             |
+| `packages/core/src/engine/placeholders.ts`         | Ports and `{INIT_*}` placeholders           |
+| `scripts/parity.ts`                                | Diff against an init.sh-initialized netrock |
+| `scripts/audit.ts`                                 | Feature combination build/test matrix       |
+| `packages/web/src/lib/stores/generator.svelte.ts`  | Reactive UI state                           |
+| `packages/web/src/lib/components/StackStep.svelte` | Feature picker + preset grid                |
+| `.github/workflows/ci.yml`                         | Unit tests + dotnet build/test matrix       |
+| `scripts/deploy.sh`                                | Docker build + push to Docker Hub           |
 
 ## Web UI Design Rules
 
@@ -165,8 +170,11 @@ Bump both `packages/core/package.json` and `packages/web/package.json` together.
 
 ## Template Sync
 
-Templates are synced manually from `fpindej/netrock` (the source project). When syncing:
+Templates are synced manually from `fpindej/netrock` (the source project) with the `sync-templates` skill. Last synced: netrock `7d18756` (v1.6.1).
 
-- Copy files, then add `@feature` markers for conditional sections
-- Update the relevant manifest's file list
-- Run `pnpm test` to verify engine, then `pnpm tsx scripts/audit.ts` for integration
+- Templates mirror upstream verbatim apart from `@feature` markers, including upstream punctuation such as en dashes; `templates/` is excluded from Prettier
+- Sync with a three-way merge per file (ours = template, base = last synced netrock commit, theirs = netrock HEAD), then gate new conditional sections with markers
+- Update the relevant manifest's file list; a file inside a .NET project folder only ships when that project's `.csproj` does
+- Generated projects mirror netrock after `init.sh`: ports derive from the base port (default 13000) with the same offsets, and `{INIT_*}` placeholders are filled by `substitutePlaceholders`
+- Verify: `pnpm test && pnpm build`, then `pnpm tsx scripts/parity.ts --reference <init'd netrock clone>` (0 unintended differences), then `pnpm tsx scripts/audit.ts`
+- Record the new last-synced commit here

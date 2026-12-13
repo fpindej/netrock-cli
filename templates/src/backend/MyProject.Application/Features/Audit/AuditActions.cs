@@ -77,6 +77,14 @@ public static class AuditActions
     /// <summary>Admin updated role permissions.</summary>
     public const string AdminSetRolePermissions = "AdminSetRolePermissions";
 
+    /// <summary>
+    /// The system revoked platform-scope permissions from a tenant-scope role at startup, because
+    /// tenant-scope roles cannot hold platform permissions. They were granted before roles had a
+    /// scope, so the role's holders may have used them until this revocation. Recorded without an
+    /// acting user; the metadata names the role and the revoked permissions.
+    /// </summary>
+    public const string SystemRevokePlatformPermissions = "SystemRevokePlatformPermissions";
+
     /// <summary>User uploaded an avatar image.</summary>
     public const string AvatarUpload = "AvatarUpload";
 
@@ -124,4 +132,19 @@ public static class AuditActions
 
     /// <summary>Admin tested an OAuth provider's credentials.</summary>
     public const string AdminTestOAuthProvider = "AdminTestOAuthProvider";
+
+    /// <summary>Admin manually triggered an immediate run of a recurring job.</summary>
+    public const string AdminTriggerJob = "AdminTriggerJob";
+
+    /// <summary>Admin paused a recurring job's schedule.</summary>
+    public const string AdminPauseJob = "AdminPauseJob";
+
+    /// <summary>Admin resumed a paused recurring job's schedule.</summary>
+    public const string AdminResumeJob = "AdminResumeJob";
+
+    /// <summary>Admin removed a recurring job from the scheduler.</summary>
+    public const string AdminRemoveJob = "AdminRemoveJob";
+
+    /// <summary>Admin re-registered recurring job definitions (all unless the restore failed part-way).</summary>
+    public const string AdminRestoreJobs = "AdminRestoreJobs";
 }

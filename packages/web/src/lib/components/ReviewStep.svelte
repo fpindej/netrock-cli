@@ -38,11 +38,11 @@
 		try {
 			const files: Zippable = {};
 			const rootDir = project.names.kebabCase;
-			const executableAttr = 0o755 << 16;
+			const executableAttr = 0o100755 << 16;
 			for (const file of project.files) {
 				const data = strToU8(file.content);
 				const isExecutable = file.path.endsWith('.sh');
-				files[`${rootDir}/${file.path}`] = isExecutable ? [data, { attrs: executableAttr }] : data;
+				files[`${rootDir}/${file.path}`] = isExecutable ? [data, { attrs: executableAttr, os: 3 }] : data;
 			}
 			for (const file of project.binaryFiles) {
 				files[`${rootDir}/${file.path}`] = file.data;
@@ -135,7 +135,7 @@
 			</summary>
 			<div class="border-t border-amber/15 px-5 py-4 text-sm leading-relaxed text-text-secondary">
 				<p class="mb-3 text-xs text-text-muted">
-					Local dev works out of the box (Aspire orchestrates{generator.resolvedFeatures.has('frontend') ? ' the SvelteKit dev server,' : ''} .NET API, Postgres{generator.resolvedFeatures.has('email') ? ', MailPit' : ''}{generator.resolvedFeatures.has('file-storage') ? ', MinIO' : ''} automatically). These items need your input for production.
+					Local dev works out of the box (Aspire orchestrates{generator.resolvedFeatures.has('frontend') ? ' the SvelteKit dev server,' : ''} .NET API, Postgres{generator.resolvedFeatures.has('email') ? ', MailPit' : ''}{generator.resolvedFeatures.has('file-storage') ? ', RustFS' : ''} automatically). These items need your input for production.
 				</p>
 				<ul class="space-y-1.5">
 					<li>
@@ -179,7 +179,7 @@
 						<li>
 							<span class="font-mono text-xs text-amber">Storage</span> - Configure
 							<code class="text-xs">FileStorage__*</code> for your S3
-							provider (MinIO handles local dev)
+							provider (RustFS handles local dev)
 						</li>
 					{/if}
 					<li>
@@ -309,8 +309,8 @@
 				{/each}
 			</div>
 			<p class="mt-3 text-xs leading-relaxed text-text-muted">
-				The setup script checks prerequisites, configures ports, creates the initial database
-				migration, initializes git, and verifies the build.
+				The setup script checks prerequisites, restores and builds, creates the initial database
+				migration, runs the tests, commits the migration, and then deletes itself.
 			</p>
 		</div>
 

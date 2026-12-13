@@ -1,447 +1,732 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/bash
+# Finishes setting up MyProject: checks the tools, restores, builds, creates the
+# initial database migration, runs the tests and commits the result. The project
+# is already renamed and configured. Run ./setup.sh --help for the options and
+# exit codes. A successful run deletes this script and setup.ps1.
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Colors and Formatting
-# ─────────────────────────────────────────────────────────────────────────────
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-BOLD='\033[1m'
-DIM='\033[2m'
-NC='\033[0m'
+# bash only: dash, zsh and others stop here with a clear message.
+if [ -z "${BASH_VERSION:-}" ]; then
+    echo 'setup.sh needs bash: run ./setup.sh or bash setup.sh' >&2
+    exit 2
+fi
+set +o posix
+set -Eeuo pipefail
 
-print_step()    { echo -e "\n${CYAN}${BOLD}> $1${NC}"; }
-print_success() { echo -e " ${GREEN}v${NC} $1"; }
-print_warning() { echo -e " ${YELLOW}!${NC} $1"; }
-print_error()   { echo -e " ${RED}x${NC} $1"; }
-print_substep() { echo -e "  ${DIM}->${NC} $1"; }
+NAME='MyProject'
+MIN_NODE_MAJOR=24
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Interactive Checklist
-# ─────────────────────────────────────────────────────────────────────────────
-# Renders a toggleable checklist. Press 1-N to toggle, Enter to confirm.
-# Globals:  CHECKLIST_DEFAULTS (array of 0/1)
-# Returns:  CHECKLIST_RESULTS  (array of 0/1)
-prompt_checklist() {
-    local options=("$@")
-    local count=${#options[@]}
-    local selected=()
+YES=0
+NO_MIGRATION=0
+NO_BUILD=0
+NO_COMMIT=0
 
-    for ((i = 0; i < count; i++)); do
-        selected[$i]=${CHECKLIST_DEFAULTS[$i]:-1}
-    done
+REPO_STATE=''
+USE_GIT=1
+CREATED_REPO=0
+LOG=''
+STEP_COUNT=0
+STEP_K=0
+STEP_TITLE=''
+STEP_START=0
+START=$SECONDS
+ERRORS=0
+LAST_COMMAND=''
+CMD_LINE=0
 
-    local first_draw=true
+# ===========================================================================
+# Output
+# ===========================================================================
 
-    while true; do
-        if [[ "$first_draw" != "true" ]]; then
-            local lines_up=$((count + 3))
-            for ((j = 0; j < lines_up; j++)); do
-                echo -en "\033[A\033[2K"
-            done
-        fi
-        first_draw=false
+C_GREEN=''
+C_RED=''
+C_YELLOW=''
+C_DIM=''
+C_BOLD=''
+C_RESET=''
+FANCY=0
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ -z "${CI:-}" ] && [ "${TERM:-}" != dumb ]; then
+    FANCY=1
+    C_GREEN=$'\033[32m'
+    C_RED=$'\033[31m'
+    C_YELLOW=$'\033[33m'
+    C_DIM=$'\033[2m'
+    C_BOLD=$'\033[1m'
+    C_RESET=$'\033[0m'
+fi
 
-        echo ""
-        echo -e "  ${BOLD}Press 1-${count} to toggle, Enter to confirm:${NC}"
-        echo ""
+out() { printf '%s\n' "$1"; }
+heading() { printf '%s%s%s\n' "$C_BOLD" "$1" "$C_RESET"; }
+ok() { printf '  %s+%s %s\n' "$C_GREEN" "$C_RESET" "$1"; }
+warn() { printf '  %s!%s %s\n' "$C_YELLOW" "$C_RESET" "$1"; }
+bad() {
+    printf '  %sx%s %s\n' "$C_RED" "$C_RESET" "$1"
+    ERRORS=$((ERRORS + 1))
+}
+hint() { printf '      %s%s%s\n' "$C_DIM" "$1" "$C_RESET"; }
 
-        for ((i = 0; i < count; i++)); do
-            local num=$((i + 1))
-            if [[ "${selected[$i]}" == "1" ]]; then
-                echo -e "  ${GREEN}[${num}] v${NC} ${options[$i]}"
-            else
-                echo -e "  ${DIM}[${num}] o${NC} ${options[$i]}"
-            fi
-        done
-
-        read -rsn1 choice
-
-        if [[ -z "$choice" ]]; then
-            echo ""
-            break
-        fi
-
-        if [[ "$choice" =~ ^[0-9]$ ]] && [[ $choice -ge 1 ]] && [[ $choice -le $count ]]; then
-            local idx=$((choice - 1))
-            if [[ "${selected[$idx]}" == "1" ]]; then
-                selected[$idx]=0
-            else
-                selected[$idx]=1
-            fi
-        fi
-    done
-
-    CHECKLIST_RESULTS=("${selected[@]}")
+duration() {
+    local s=$1
+    if [ "$s" -lt 60 ]; then
+        DUR="${s}s"
+    else
+        DUR="$((s / 60))m $((s % 60))s"
+    fi
 }
 
-validate_port() {
-    local port=$1
-    if ! [[ "$port" =~ ^[0-9]+$ ]]; then return 1; fi
-    if [[ $port -lt 1024 || $port -gt 65527 ]]; then return 1; fi
+print_help() {
+    printf '%s\n' \
+        'Usage: ./setup.sh [options]' \
+        '' \
+        "Finishes setting up $NAME: checks the tools, restores, builds (Release)," \
+        'creates the initial database migration, runs the tests, removes setup.sh' \
+        'and setup.ps1 and commits the result. Creates a git repository with a' \
+        'baseline commit first when there is none.' \
+        '' \
+        'Options:' \
+        '      --no-migration    Do not create the initial database migration' \
+        '      --no-build        Do not run the tests (the build still runs for the migration)' \
+        '      --no-commit       Leave the changes uncommitted' \
+        '  -y, --yes             No prompts' \
+        '  -h, --help            Show this help' \
+        '' \
+        'Environment:' \
+        '  NO_COLOR, CI          Plain output: no colors' \
+        '' \
+        'Exit codes:' \
+        '  0 success, 1 internal error, 2 usage error, 3 prerequisites missing,' \
+        '  4 aborted, 5 file changes failed, 6 restore failed, 7 build failed,' \
+        '  8 migration failed, 9 tests failed, 11 git failed, 130 interrupted'
+}
+
+# ===========================================================================
+# Arguments
+# ===========================================================================
+
+parse_args() {
+    local arg
+    for arg in "$@"; do
+        case $arg in
+            -h | --help)
+                print_help
+                exit 0
+                ;;
+            -y | --yes) YES=1 ;;
+            --no-migration) NO_MIGRATION=1 ;;
+            --no-build) NO_BUILD=1 ;;
+            --no-commit) NO_COMMIT=1 ;;
+            *)
+                out "Unknown option: $arg"
+                out 'Run ./setup.sh --help for usage.'
+                exit 2
+                ;;
+        esac
+    done
+}
+
+build_runs() {
+    [ "$NO_BUILD" = 0 ] || [ "$NO_MIGRATION" = 0 ]
+}
+
+# ===========================================================================
+# Prerequisites
+# ===========================================================================
+
+# Returns 0 when version a.b.c >= x.y.z: version_ge a b c x y z
+version_ge() {
+    if [ "$1" -ne "$4" ]; then
+        [ "$1" -gt "$4" ]
+        return
+    fi
+    if [ "$2" -ne "$5" ]; then
+        [ "$2" -gt "$5" ]
+        return
+    fi
+    [ "$3" -ge "$6" ]
+}
+
+check_git() {
+    local top prefix uname uemail
+    if ! command -v git >/dev/null 2>&1; then
+        bad 'git not found'
+        hint 'Install: https://git-scm.com/downloads'
+        USE_GIT=0
+        return 0
+    fi
+    ok "git $(git --version 2>/dev/null | sed 's/^git version //')"
+
+    top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+    if [ -z "$top" ] && { [ -e .git ] || [ -L .git ]; }; then
+        bad 'Git cannot read the repository in this folder'
+        hint "Check it with: git status"
+        return 0
+    fi
+    if [ -z "$top" ]; then
+        REPO_STATE='none'
+        warn 'Not a git repository: setup will create one with a baseline commit first'
+    else
+        prefix=$(git rev-parse --show-prefix 2>/dev/null || echo '?')
+        if [ -n "$prefix" ]; then
+            REPO_STATE='nested'
+            if [ "$NO_COMMIT" = 1 ]; then
+                warn "This folder is inside another git repository ($top): git steps skipped"
+                USE_GIT=0
+                return 0
+            fi
+            bad "This folder is inside another git repository ($top)"
+            hint 'Move the project to its own folder, or pass --no-commit to skip all git steps.'
+            return 0
+        fi
+        if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+            REPO_STATE='ok'
+            ok "Git repository (HEAD $(git rev-parse --short HEAD 2>/dev/null))"
+        else
+            REPO_STATE='empty'
+            warn 'Repository has no commits: setup will create a baseline commit first'
+        fi
+    fi
+
+    if [ "$REPO_STATE" != ok ] || [ "$NO_COMMIT" = 0 ]; then
+        uname=$(git config --get user.name 2>/dev/null || true)
+        uemail=$(git config --get user.email 2>/dev/null || true)
+        if [ -n "$uname" ] && [ -n "$uemail" ]; then
+            ok "Git identity $uname <$uemail>"
+        else
+            bad 'Git user.name or user.email is not set'
+            hint 'Fix: git config --global user.name "Your Name"'
+            hint '     git config --global user.email you@example.com'
+        fi
+    fi
+}
+
+check_dotnet() {
+    local gj re pmaj pmin ppat pinned sdks line v dv installed='' best=''
+    local vre='^([0-9]+)\.([0-9]+)\.([0-9]+)(.*)$'
+    gj=$(cat global.json 2>/dev/null || true)
+    re='"version"[[:space:]]*:[[:space:]]*"([0-9]+)\.([0-9]+)\.([0-9]+)"'
+    if ! [[ $gj =~ $re ]]; then
+        bad '.NET SDK version not found in global.json (sdk.version)'
+        return 0
+    fi
+    pmaj=${BASH_REMATCH[1]}
+    pmin=${BASH_REMATCH[2]}
+    ppat=${BASH_REMATCH[3]}
+    pinned="$pmaj.$pmin.$ppat"
+    if command -v dotnet >/dev/null 2>&1; then
+        sdks=$(DOTNET_NOLOGO=1 dotnet --list-sdks </dev/null 2>/dev/null || true)
+        while IFS= read -r line; do
+            v=${line%% *}
+            [[ $v =~ $vre ]] || continue
+            installed="${installed:+$installed, }$v"
+            [ "${BASH_REMATCH[1]}" = "$pmaj" ] || continue
+            version_ge "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "$pmaj" "$pmin" "$ppat" || continue
+            # A prerelease of the pinned version sorts below it, so dotnet will not pick it
+            if [ -n "${BASH_REMATCH[4]}" ] && [ "${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" = "$pmin.$ppat" ]; then
+                continue
+            fi
+            best=$v
+        done <<<"$sdks"
+    fi
+    if [ -z "$best" ]; then
+        bad ".NET SDK $pmaj.x >= $pinned not found (installed: ${installed:-none})"
+        hint "Install: https://dotnet.microsoft.com/download/dotnet/$pmaj.0"
+        return 0
+    fi
+    ok ".NET SDK $best (global.json requires $pmaj.x >= $pinned)"
+    dv=$(DOTNET_NOLOGO=1 dotnet --version </dev/null 2>/dev/null || true)
+    if [ -n "$dv" ] && [ "${dv%%.*}" != "$pmaj" ]; then
+        warn "dotnet will use SDK $dv here (global.json rollForward); the build targets $pmaj.x"
+    fi
+}
+
+check_dotnet_ef() {
+    if grep -q '"dotnet-ef"' .config/dotnet-tools.json 2>/dev/null; then
+        ok 'dotnet-ef (local tool, restored during setup)'
+    else
+        bad '.config/dotnet-tools.json with dotnet-ef not found'
+        hint 'Pass --no-migration to skip the migration.'
+    fi
+}
+
+check_node() {
+    local nv='' re='^v([0-9]+)\.'
+    if command -v node >/dev/null 2>&1; then
+        nv=$(node --version </dev/null 2>/dev/null || true)
+    fi
+    if [[ $nv =~ $re ]] && [ "${BASH_REMATCH[1]}" -ge "$MIN_NODE_MAJOR" ]; then
+        ok "Node.js $nv"
+    else
+        bad "Node.js $MIN_NODE_MAJOR or later not found (found ${nv:-nothing})"
+        hint 'Install: https://nodejs.org/'
+    fi
+}
+
+check_pnpm() {
+    local pj re pinned='' pmaj='' pv='' line found=''
+    pj=$(cat src/frontend/package.json 2>/dev/null || true)
+    re='"packageManager"[[:space:]]*:[[:space:]]*"pnpm@(([0-9]+)[^"+]*)'
+    if [[ $pj =~ $re ]]; then
+        pinned=${BASH_REMATCH[1]}
+        pmaj=${BASH_REMATCH[2]}
+    fi
+    if command -v pnpm >/dev/null 2>&1; then
+        pv=$(cd src/frontend && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --version </dev/null 2>/dev/null || true)
+        while IFS= read -r line; do
+            case $line in [0-9]*.*) found=$line ;; esac
+        done <<<"$pv"
+    fi
+    if [ -n "$found" ] && { [ -z "$pmaj" ] || [ "${found%%.*}" = "$pmaj" ]; }; then
+        ok "pnpm $found${pinned:+ (package.json pins pnpm@$pinned)}"
+    else
+        bad "pnpm ${pmaj:-?}.x not found (found ${found:-nothing})"
+        hint 'Fix: corepack enable'
+    fi
+}
+
+# Runs a probe with no stdin and its output discarded, killing it after $1 seconds
+# so a hung daemon cannot stall setup.
+probe_with_timeout() {
+    local secs=$1 pid ticks=0
+    shift
+    "$@" </dev/null >/dev/null 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$ticks" -ge $((secs * 5)) ]; then
+            kill -TERM "$pid" 2>/dev/null
+            sleep 1
+            kill -KILL "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            return 124
+        fi
+        sleep 0.2
+        ticks=$((ticks + 1))
+    done
+    wait "$pid"
+}
+
+check_prerequisites() {
+    heading 'Checking prerequisites'
+    if [ ! -f "src/backend/$NAME.slnx" ]; then
+        bad "src/backend/$NAME.slnx not found: run setup.sh from the generated project"
+        return 0
+    fi
+    check_git
+    if build_runs; then
+        check_dotnet
+    fi
+    if [ "$NO_MIGRATION" = 0 ]; then
+        check_dotnet_ef
+    fi
+    if [ -d src/frontend ]; then
+        check_node
+        check_pnpm
+    fi
+    if command -v docker >/dev/null 2>&1 && probe_with_timeout 10 docker info --format '{{.ServerVersion}}'; then
+        ok 'Docker is running'
+    else
+        warn 'Docker is not running: you need it to run the app, not to set it up'
+    fi
+}
+
+# ===========================================================================
+# Plan
+# ===========================================================================
+
+STEPS=''
+
+plan_steps() {
+    STEPS=''
+    if [ "$USE_GIT" = 1 ] && { [ "$REPO_STATE" = none ] || [ "$REPO_STATE" = empty ]; }; then
+        STEPS="$STEPS baseline"
+    fi
+    [ "$NO_MIGRATION" = 0 ] && STEPS="$STEPS tools"
+    if build_runs; then
+        STEPS="$STEPS restore build"
+    fi
+    [ "$NO_MIGRATION" = 0 ] && STEPS="$STEPS migration"
+    [ "$NO_BUILD" = 0 ] && STEPS="$STEPS tests"
+    STEPS="$STEPS cleanup"
+    if [ "$USE_GIT" = 1 ] && [ "$NO_COMMIT" = 0 ]; then
+        STEPS="$STEPS commit"
+    fi
+    set -- $STEPS
+    STEP_COUNT=$#
+}
+
+step_title() {
+    case $1 in
+        baseline) STEP_TITLE='Creating a git baseline commit' ;;
+        tools) STEP_TITLE='Restoring .NET tools' ;;
+        restore) STEP_TITLE='Restoring packages' ;;
+        build)
+            if [ "$NO_BUILD" = 1 ]; then
+                STEP_TITLE='Building the solution (Release, needed for the migration)'
+            else
+                STEP_TITLE='Building the solution (Release)'
+            fi
+            ;;
+        migration) STEP_TITLE='Creating the initial migration' ;;
+        tests) STEP_TITLE='Running the tests' ;;
+        cleanup) STEP_TITLE='Removing setup.sh and setup.ps1' ;;
+        commit) STEP_TITLE='Committing' ;;
+    esac
+}
+
+print_plan() {
+    local s k=0
+    out ''
+    heading 'Plan'
+    for s in $STEPS; do
+        k=$((k + 1))
+        step_title "$s"
+        out "  $k. $STEP_TITLE"
+    done
+    [ "$NO_MIGRATION" = 1 ] && out "  ${C_DIM}skipped: initial migration (--no-migration)${C_RESET}"
+    [ "$NO_BUILD" = 1 ] && out "  ${C_DIM}skipped: tests (--no-build)${C_RESET}"
+    [ "$NO_COMMIT" = 1 ] && out "  ${C_DIM}skipped: commit (--no-commit)${C_RESET}"
     return 0
 }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Header
-# ─────────────────────────────────────────────────────────────────────────────
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR"
-
-START_TIME=$(date +%s)
-
-echo ""
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-echo -e "${CYAN}${BOLD}  MyProject - Project Setup${NC}"
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Prerequisites
-# ─────────────────────────────────────────────────────────────────────────────
-print_step "Checking prerequisites..."
-
-errors=0
-
-if command -v dotnet &>/dev/null; then
-    version=$(dotnet --version 2>/dev/null || echo "unknown")
-    print_success ".NET SDK $version"
-else
-    print_error ".NET SDK not found - install from https://dotnet.microsoft.com/download/dotnet/10.0"
-    errors=$((errors + 1))
-fi
-
-if command -v docker &>/dev/null; then
-    if docker info &>/dev/null; then
-        print_success "Docker (running)"
-    else
-        print_error "Docker installed but not running - start Docker Desktop or the Docker daemon"
-        errors=$((errors + 1))
+confirm_plan() {
+    local ans
+    [ "$YES" = 1 ] && return 0
+    if [ ! -t 0 ]; then
+        out ''
+        out 'No interactive terminal. To run unattended, pass --yes: ./setup.sh --yes'
+        exit 2
     fi
-else
-    print_error "Docker not found - install from https://docs.docker.com/get-docker/"
-    errors=$((errors + 1))
-fi
+    out ''
+    while :; do
+        IFS= read -r -p 'Proceed? [Y/n] ' ans || {
+            printf '\n'
+            exit 4
+        }
+        case $ans in
+            '' | y | Y | yes | YES | Yes) return 0 ;;
+            n | N | no | NO | No)
+                out 'Aborted. Nothing was changed.'
+                exit 4
+                ;;
+        esac
+        out '  Please answer y or n.'
+    done
+}
 
+# ===========================================================================
+# Steps
+# ===========================================================================
 
-if [ "$errors" -gt 0 ]; then
-    echo ""
-    echo -e "${RED}$errors issue(s) found. Fix them and re-run this script.${NC}"
-    exit 1
-fi
-
-print_success "All prerequisites met"
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Port Configuration
-# ─────────────────────────────────────────────────────────────────────────────
-print_step "Port configuration"
-
-echo ""
-echo -e "  All ports are derived from a single base port:"
-echo ""
-echo -e "  ${DIM}Frontend:       BASE${NC}         ${DIM}pgAdmin:      BASE + 3${NC}"
-echo -e "  ${DIM}API:            BASE + 2${NC}     ${DIM}Postgres:     BASE + 4${NC}"
-# @feature file-storage
-echo -e "  ${DIM}MinIO:          BASE + 5${NC}     ${DIM}Console:      BASE + 6${NC}"
-# @end
-# @feature email
-echo -e "  ${DIM}MailPit SMTP:   BASE + 7${NC}     ${DIM}HTTP:         BASE + 8${NC}"
-# @end
-echo ""
-
-read -p "$(echo -e "${BOLD}Base port${NC} [5173]: ")" BASE_PORT
-BASE_PORT=${BASE_PORT:-5173}
-
-if ! validate_port "$BASE_PORT"; then
-    echo -e "${RED}Invalid port (must be 1024-65527). Using default 5173.${NC}"
-    BASE_PORT=5173
-fi
-
-FRONTEND_PORT=$BASE_PORT
-API_PORT=$((BASE_PORT + 2))
-PGADMIN_PORT=$((BASE_PORT + 3))
-POSTGRES_PORT=$((BASE_PORT + 4))
-MINIO_PORT=$((BASE_PORT + 5))
-MINIO_CONSOLE_PORT=$((BASE_PORT + 6))
-MAILPIT_SMTP_PORT=$((BASE_PORT + 7))
-MAILPIT_HTTP_PORT=$((BASE_PORT + 8))
-
-echo ""
-echo -e "  ${BOLD}Port allocation${NC}"
-echo -e "  ────────────────────────────────────"
-echo -e "  Frontend:       ${CYAN}$FRONTEND_PORT${NC}"
-echo -e "  API:            ${CYAN}$API_PORT${NC}"
-echo -e "  ${DIM}pgAdmin:        $PGADMIN_PORT   Postgres: $POSTGRES_PORT${NC}"
-# @feature file-storage
-echo -e "  ${DIM}MinIO:          $MINIO_PORT   Console:  $MINIO_CONSOLE_PORT${NC}"
-# @end
-# @feature email
-echo -e "  ${DIM}MailPit SMTP:   $MAILPIT_SMTP_PORT   HTTP:     $MAILPIT_HTTP_PORT${NC}"
-# @end
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Options Checklist
-# ─────────────────────────────────────────────────────────────────────────────
-CHECKLIST_DEFAULTS=(1 1 1 1)
-prompt_checklist \
-    "Create initial database migration" \
-    "Initialize git repository and commit" \
-    "Build and run tests" \
-    "Launch Aspire after setup"
-DO_MIGRATION="${CHECKLIST_RESULTS[0]}"
-DO_GIT="${CHECKLIST_RESULTS[1]}"
-DO_BUILD="${CHECKLIST_RESULTS[2]}"
-DO_ASPIRE="${CHECKLIST_RESULTS[3]}"
-
-
-# @feature auth
-# ─────────────────────────────────────────────────────────────────────────────
-# Superuser Account
-# ─────────────────────────────────────────────────────────────────────────────
-print_step "Superuser account"
-echo ""
-echo -e "  The first user is a ${BOLD}Superuser${NC} with full system access."
-echo ""
-
-SA_EMAIL="superuser@test.com"
-SA_PASS="Superuser123!"
-
-read -p "$(echo -e "  ${BOLD}Email${NC} [$SA_EMAIL]: ")" input
-[ -n "$input" ] && SA_EMAIL="$input"
-read -p "$(echo -e "  ${BOLD}Password${NC} [$SA_PASS]: ")" input
-[ -n "$input" ] && SA_PASS="$input"
-# @end
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Summary
-# ─────────────────────────────────────────────────────────────────────────────
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-echo -e "${CYAN}${BOLD}  Summary${NC}"
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-echo -e "
-  ${BOLD}Ports${NC}
-  ────────────────────────────────────
-  Frontend:         ${CYAN}$FRONTEND_PORT${NC}
-  API:              ${CYAN}$API_PORT${NC}
-
-  ${BOLD}Options${NC}
-  ────────────────────────────────────
-  Create migration: $([ "$DO_MIGRATION" == "1" ] && echo -e "${GREEN}Yes${NC}" || echo -e "${DIM}No${NC}")
-  Git init/commit:  $([ "$DO_GIT" == "1" ] && echo -e "${GREEN}Yes${NC}" || echo -e "${DIM}No${NC}")
-  Build and test:   $([ "$DO_BUILD" == "1" ] && echo -e "${GREEN}Yes${NC}" || echo -e "${DIM}No${NC}")
-  Launch Aspire:    $([ "$DO_ASPIRE" == "1" ] && echo -e "${GREEN}Yes${NC}" || echo -e "${DIM}No${NC}")
-"
-# @feature auth
-echo -e "
-  ${BOLD}Superuser${NC}
-  ────────────────────────────────────
-  Email:            ${CYAN}$SA_EMAIL${NC}
-  Password:         ${CYAN}$SA_PASS${NC}
-"
-# @end
-
-read -p "$(echo -e "${BOLD}Proceed?${NC} [Y/n]: ")" PROCEED
-PROCEED=${PROCEED:-y}
-if [[ "$(echo "$PROCEED" | tr '[:upper:]' '[:lower:]')" != "y" ]]; then
-    print_warning "Aborted by user"
-    exit 0
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Execution
-# ─────────────────────────────────────────────────────────────────────────────
-echo -e "\n${CYAN}${BOLD}============================================================${NC}"
-echo -e "${CYAN}${BOLD}  Executing${NC}"
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-
-# Helper: commit if git is enabled
-git_commit() {
-    if [ "$DO_GIT" = "1" ]; then
-        git add -A >/dev/null 2>&1
-        git commit -q --no-gpg-sign -m "$1"
-        print_success "Committed: $1"
+step_begin() {
+    STEP_K=$((STEP_K + 1))
+    step_title "$1"
+    STEP_START=$SECONDS
+    printf '\n==> [%s/%s] %s\n' "$STEP_K" "$STEP_COUNT" "$STEP_TITLE" >>"$LOG"
+    if [ "$FANCY" = 1 ]; then
+        printf '  [%s/%s] %s...' "$STEP_K" "$STEP_COUNT" "$STEP_TITLE"
+    else
+        out "[$STEP_K/$STEP_COUNT] $STEP_TITLE..."
     fi
 }
 
-# ── Git Init ────────────────────────────────────────────────────────────────
-if [ "$DO_GIT" = "1" ]; then
-    print_step "Initializing git repository..."
-
-    if [ -d ".git" ]; then
-        print_success "Git repository already initialized"
+step_ok() {
+    duration $((SECONDS - STEP_START))
+    if [ "$FANCY" = 1 ]; then
+        printf '\r\033[K  %s+%s [%s/%s] %s  %s\n' "$C_GREEN" "$C_RESET" "$STEP_K" "$STEP_COUNT" "$STEP_TITLE" "$DUR"
     else
-        git init -q
-        print_success "Git repository initialized"
+        out "[$STEP_K/$STEP_COUNT] done in $DUR"
     fi
+}
 
-    # Clean up setup scripts and create initial commit
-    rm -f setup.sh setup.ps1
-    print_substep "Removed setup scripts"
-
-    git add -A >/dev/null 2>&1
-    git commit -q --no-gpg-sign -m "chore: initial project setup"
-    print_success "Committed: chore: initial project setup"
-fi
-
-# @feature frontend
-# ── Frontend Environment ──────────────────────────────────────────────────
-if [ -f "src/frontend/.env.example" ] && [ ! -f "src/frontend/.env" ]; then
-    print_step "Setting up frontend environment..."
-    cp "src/frontend/.env.example" "src/frontend/.env"
-    print_success "Created src/frontend/.env from .env.example"
-fi
-# @end
-
-# ── Port Configuration ──────────────────────────────────────────────────────
-if [ "$BASE_PORT" != "5173" ]; then
-    print_step "Updating port configuration..."
-
-    OS=$(uname)
-    if [ "$OS" = "Darwin" ]; then
-        grep -rIl --null "5173\|5175" src/backend/ 2>/dev/null | xargs -0 sed -i '' \
-            -e "s/\"Frontend\": 5173/\"Frontend\": $FRONTEND_PORT/g" \
-            -e "s/\"Api\": 5175/\"Api\": $API_PORT/g" \
-            -e "s|localhost:5173|localhost:$FRONTEND_PORT|g" \
-            -e "s|localhost:5175|localhost:$API_PORT|g" 2>/dev/null || true
+step_failed_line() {
+    duration $((SECONDS - STEP_START))
+    if [ "$FANCY" = 1 ]; then
+        printf '\r\033[K  %sx%s [%s/%s] %s failed after %s\n' "$C_RED" "$C_RESET" "$STEP_K" "$STEP_COUNT" "$STEP_TITLE" "$DUR"
     else
-        grep -rIl --null "5173\|5175" src/backend/ 2>/dev/null | xargs -0 sed -i \
-            -e "s/\"Frontend\": 5173/\"Frontend\": $FRONTEND_PORT/g" \
-            -e "s/\"Api\": 5175/\"Api\": $API_PORT/g" \
-            -e "s|localhost:5173|localhost:$FRONTEND_PORT|g" \
-            -e "s|localhost:5175|localhost:$API_PORT|g" 2>/dev/null || true
+        out "[$STEP_K/$STEP_COUNT] failed after $DUR"
     fi
+}
 
-    print_success "Ports updated (base: $BASE_PORT)"
-    git_commit "chore: configure ports (base: $BASE_PORT)"
-fi
-
-# @feature auth
-# ── Seed Users ──────────────────────────────────────────────────────────────
-if [ "$SA_EMAIL" != "superuser@test.com" ] || [ "$SA_PASS" != "Superuser123!" ]; then
-    print_step "Applying Superuser configuration..."
-    DEV_SETTINGS="src/backend/MyProject.WebApi/appsettings.Development.json"
-    OS=$(uname)
-    if [ "$OS" = "Darwin" ]; then
-        sed -i '' \
-            -e "s/superuser@test.com/$SA_EMAIL/g" \
-            -e "s/Superuser123!/$SA_PASS/g" \
-            "$DEV_SETTINGS"
-    else
-        sed -i \
-            -e "s/superuser@test.com/$SA_EMAIL/g" \
-            -e "s/Superuser123!/$SA_PASS/g" \
-            "$DEV_SETTINGS"
-    fi
-    print_success "Superuser credentials updated"
-    git_commit "chore: configure Superuser credentials"
-fi
-# @end
-
-# ── Database Migration ──────────────────────────────────────────────────────
-if [ "$DO_MIGRATION" = "1" ]; then
-    print_step "Creating initial database migration..."
-
-    MIGRATION_DIR="src/backend/MyProject.Infrastructure/Persistence/Migrations"
-
-    if [ -d "$MIGRATION_DIR" ]; then
-        print_substep "Clearing existing migrations..."
-        rm -rf "$MIGRATION_DIR"/*
-    else
-        mkdir -p "$MIGRATION_DIR"
-    fi
-
-    print_substep "Restoring dotnet tools..."
-    if ! dotnet tool restore --configfile "src/backend/nuget.config" >/dev/null 2>&1; then
-        dotnet tool restore >/dev/null 2>&1 || true
-    fi
-
-    print_substep "Building project..."
-    if ! dotnet build "src/backend/MyProject.WebApi" -v q >/dev/null 2>&1; then
-        print_error "Build failed - migration skipped"
-        print_warning "Fix build errors and run manually:"
-        echo -e "  ${DIM}dotnet ef migrations add Initial \\${NC}"
-        echo -e "  ${DIM}  --project src/backend/MyProject.Infrastructure \\${NC}"
-        echo -e "  ${DIM}  --startup-project src/backend/MyProject.WebApi \\${NC}"
-        echo -e "  ${DIM}  --output-dir Persistence/Migrations${NC}"
-    else
-        print_substep "Running ef migrations add..."
-        if dotnet ef migrations add Initial \
-            --project "src/backend/MyProject.Infrastructure" \
-            --startup-project "src/backend/MyProject.WebApi" \
-            --output-dir Persistence/Migrations \
-            --no-build >/dev/null 2>&1; then
-            print_success "Migration 'Initial' created"
-            git_commit "chore: add initial database migration"
+# Runs a command with its output in the log. Returns its exit code.
+# Joins arguments into a line that can be pasted back into a shell, single-quoting
+# any argument that holds spaces or shell metacharacters.
+quote_command() {
+    local arg line='' q="'"
+    for arg in "$@"; do
+        if [[ -n $arg && $arg =~ ^[A-Za-z0-9_./:=@%+,-]+$ ]]; then
+            line="$line $arg"
         else
-            print_error "Migration creation failed"
-            print_warning "Run manually after fixing any issues:"
-            echo -e "  ${DIM}dotnet ef migrations add Initial \\${NC}"
-            echo -e "  ${DIM}  --project src/backend/MyProject.Infrastructure \\${NC}"
-            echo -e "  ${DIM}  --startup-project src/backend/MyProject.WebApi \\${NC}"
-            echo -e "  ${DIM}  --output-dir Persistence/Migrations${NC}"
+            line="$line '${arg//$q/$q\\$q$q}'"
         fi
+    done
+    printf '%s' "${line# }"
+}
+
+run() {
+    local rc=0
+    LAST_COMMAND=$(quote_command "$@")
+    CMD_LINE=$(wc -l <"$LOG" | tr -d ' ')
+    printf '$ %s\n' "$LAST_COMMAND" >>"$LOG"
+    (
+        export DOTNET_NOLOGO=1 MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 GIT_TERMINAL_PROMPT=0
+        exec "$@"
+    ) >>"$LOG" 2>&1 </dev/null || rc=$?
+    printf '<== exit %s\n' "$rc" >>"$LOG"
+    return "$rc"
+}
+
+# Prints what failed and how to continue, then exits with the given code.
+fail() {
+    local code=$1
+    shift
+    step_failed_line
+    out ''
+    out '  Last 30 lines of output:'
+    tail -n "+$((CMD_LINE + 1))" "$LOG" | tail -n 30 | sed -e $'s/\r$//' -e 's/^/    /'
+    out "  Command:  $LAST_COMMAND"
+    out "  Full log: $LOG"
+    out ''
+    local line
+    for line in "$@"; do
+        out "$line"
+    done
+    exit "$code"
+}
+
+retry_line() {
+    local cmd='./setup.sh --yes'
+    [ "$NO_MIGRATION" = 1 ] && cmd="$cmd --no-migration"
+    [ "$NO_BUILD" = 1 ] && cmd="$cmd --no-build"
+    [ "$NO_COMMIT" = 1 ] && cmd="$cmd --no-commit"
+    RETRY="  $cmd"
+}
+
+fail_and_retry() {
+    local code=$1
+    retry_line
+    fail "$code" 'Fix the problem, then run setup again:' "$RETRY"
+}
+
+step_baseline() {
+    step_begin baseline
+    if [ "$REPO_STATE" = none ]; then
+        { run git init && run git symbolic-ref HEAD refs/heads/master; } || fail 11 'git init failed. Fix the problem and run setup again.'
+        CREATED_REPO=1
     fi
-fi
+    if ! run git add -A || ! run git commit -q -m "chore: import generated $NAME project"; then
+        if [ "$CREATED_REPO" = 1 ] && [ -d .git ] && [ ! -L .git ]; then
+            rm -rf .git
+            fail 11 'Removed the git repository this run created.' \
+                'Fix the cause (git identity, signing key), then run setup again.'
+        fi
+        fail 11 'Fix the cause (git identity, signing key), then run setup again.'
+    fi
+    step_ok
+}
 
-# ── Build & Test ────────────────────────────────────────────────────────────
-if [ "$DO_BUILD" = "1" ]; then
-    print_step "Building solution..."
-    dotnet build src/backend/MyProject.slnx -c Debug --verbosity quiet
-    print_success "Build succeeded"
-
-    print_step "Running tests..."
-    if dotnet test src/backend/MyProject.slnx -c Release --verbosity quiet --no-restore; then
-        print_success "All tests passed"
+step_tools() {
+    step_begin tools
+    if [ -f src/backend/nuget.config ]; then
+        run dotnet tool restore --configfile src/backend/nuget.config || fail_and_retry 6
     else
-        print_warning "Some tests failed - check output above"
+        run dotnet tool restore || fail_and_retry 6
     fi
-fi
+    step_ok
+}
 
-# ── Self-cleanup (if git wasn't selected) ───────────────────────────────────
-if [ "$DO_GIT" != "1" ]; then
-    rm -f setup.sh setup.ps1
-fi
+step_restore() {
+    step_begin restore
+    run dotnet restore "src/backend/$NAME.slnx" || fail_and_retry 6
+    step_ok
+}
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Complete!
-# ─────────────────────────────────────────────────────────────────────────────
-echo ""
-echo -e "${CYAN}${BOLD}============================================================${NC}"
-echo -e "${CYAN}${BOLD}  Setup Complete!${NC}"
-echo -e "${CYAN}${BOLD}============================================================${NC}"
+step_build() {
+    step_begin build
+    # A migration left by an earlier failed run must not be compiled into this build
+    if [ "$NO_MIGRATION" = 0 ]; then
+        clear_migrations
+    fi
+    run dotnet build "src/backend/$NAME.slnx" -c Release --no-restore || fail_and_retry 7
+    step_ok
+}
 
-if [ "$DO_ASPIRE" = "1" ]; then
-    echo -e "
-  ${BOLD}Your project is ready!${NC}
+clear_migrations() {
+    local dir="src/backend/$NAME.Infrastructure/Persistence/Migrations"
+    if [ -d "$dir" ]; then
+        rm -rf "${dir:?}"
+    fi
+}
 
-  ${DIM}Completed in $(($(date +%s) - START_TIME))s${NC}
-"
-    print_step "Launching Aspire..."
-    echo -e "  ${DIM}Opening Aspire Dashboard in your browser. Press Ctrl+C to stop.${NC}"
-    echo ""
-    # Poll until Aspire dashboard responds, then open browser
-    (for i in $(seq 1 30); do
-        if curl -s -o /dev/null -w '' http://localhost:15244 2>/dev/null; then
-            if command -v open &>/dev/null; then open "http://localhost:15244";
-            elif command -v xdg-open &>/dev/null; then xdg-open "http://localhost:15244"; fi
-            break
+step_migration() {
+    step_begin migration
+    clear_migrations
+    if ! run dotnet ef migrations add Initial \
+        --project "src/backend/$NAME.Infrastructure" \
+        --startup-project "src/backend/$NAME.WebApi" \
+        --output-dir Persistence/Migrations \
+        --configuration Release --no-build; then
+        clear_migrations
+        fail_and_retry 8
+    fi
+    step_ok
+}
+
+step_tests() {
+    step_begin tests
+    run dotnet test "src/backend/$NAME.slnx" -c Release --no-build || fail_and_retry 9
+    step_ok
+}
+
+step_cleanup() {
+    step_begin cleanup
+    LAST_COMMAND='rm -f setup.sh setup.ps1'
+    CMD_LINE=$(wc -l <"$LOG" | tr -d ' ')
+    printf '$ %s\n' "$LAST_COMMAND" >>"$LOG"
+    rm -f setup.sh setup.ps1 >>"$LOG" 2>&1 || fail 5 'Could not remove setup.sh and setup.ps1: delete them by hand.'
+    step_ok
+}
+
+# The init commit holds only what setup changed (the migration and the removed setup
+# scripts), so unrelated edits or untracked files in the tree never ride along.
+COMMIT_PATHS=()
+COMMIT_STATE=''
+
+collect_commit_paths() {
+    local p
+    COMMIT_PATHS=()
+    for p in "src/backend/$NAME.Infrastructure/Persistence/Migrations" setup.sh setup.ps1; do
+        if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+            COMMIT_PATHS+=("$p")
         fi
-        sleep 1
-    done) &
-    DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true exec dotnet run --project "src/backend/MyProject.AppHost"
-else
-    echo -e "
-  ${BOLD}Your project is ready!${NC}
+    done
+}
 
-  ${BOLD}Quick start${NC}
-  ────────────────────────────────────
-  dotnet run --project src/backend/MyProject.AppHost
+commit_help() {
+    local paths
+    paths=$(quote_command "${COMMIT_PATHS[@]}")
+    printf '%s\n' \
+        "$NAME is set up but not committed: git commit failed." \
+        'Fix the cause (for example unlock your signing key), then run:' \
+        "  git add -A -- $paths" \
+        "  git commit -m \"chore: initialize $NAME\" -- $paths"
+}
 
-  The Aspire Dashboard opens automatically.
-  All service URLs (API, pgAdmin, MinIO) are visible in the Dashboard.
+step_commit() {
+    step_begin commit
+    collect_commit_paths
+    if [ "${#COMMIT_PATHS[@]}" -eq 0 ]; then
+        COMMIT_STATE='nothing'
+        step_ok
+        return 0
+    fi
+    run git add -A -- "${COMMIT_PATHS[@]}" || fail 11 "$(commit_help)"
+    if git diff --cached --quiet -- "${COMMIT_PATHS[@]}" 2>/dev/null; then
+        COMMIT_STATE='nothing'
+        step_ok
+        return 0
+    fi
+    run git commit -q -m "chore: initialize $NAME" -- "${COMMIT_PATHS[@]}" || fail 11 "$(commit_help)"
+    COMMIT_STATE='done'
+    if [ -n "$(git status --porcelain --untracked-files=normal 2>/dev/null)" ]; then
+        COMMIT_STATE='partial'
+    fi
+    step_ok
+}
 
-  ${DIM}Completed in $(($(date +%s) - START_TIME))s${NC}
-"
-fi
+# ===========================================================================
+# Main
+# ===========================================================================
+
+on_interrupt() {
+    trap - INT TERM
+    printf '\n'
+    out 'Interrupted.'
+    if [ -n "$LOG" ]; then
+        out "Log: $LOG"
+        out 'Run ./setup.sh again to continue.'
+    fi
+    exit 130
+}
+
+# set -e stopped the script outside the handled failures: say where.
+on_err() {
+    local status=$?
+    trap - ERR
+    out ''
+    if [ "$STEP_K" -gt 0 ]; then
+        out "Internal error during [$STEP_K/$STEP_COUNT] $STEP_TITLE (exit status $status)."
+    else
+        out "Internal error (exit status $status)."
+    fi
+    [ -n "$LOG" ] && out "Log: $LOG"
+    exit 1
+}
+
+summary() {
+    duration $((SECONDS - START))
+    out ''
+    ok "$NAME is ready (set up in $DUR)"
+    out ''
+    if [ "$NO_MIGRATION" = 1 ]; then
+        out '  Migration   skipped (--no-migration)'
+    else
+        out "  Migration   src/backend/$NAME.Infrastructure/Persistence/Migrations (Initial)"
+    fi
+    if [ "$NO_BUILD" = 1 ]; then
+        out '  Tests       skipped (--no-build)'
+    else
+        out '  Tests       passed'
+    fi
+    if [ "$USE_GIT" = 0 ]; then
+        out '  Commit      skipped (no git repository of its own)'
+    elif [ "$NO_COMMIT" = 1 ]; then
+        out '  Commit      not committed (--no-commit): review with git status, then commit'
+    elif [ "$COMMIT_STATE" = nothing ]; then
+        out '  Commit      nothing to commit'
+    else
+        out "  Commit      $(git rev-parse --short HEAD 2>/dev/null) chore: initialize $NAME"
+        if [ "$COMMIT_STATE" = partial ]; then
+            out '              Other uncommitted changes were left out: review them with git status'
+        fi
+    fi
+    out ''
+    out 'Start the app (Docker must be running):'
+    out "  dotnet run --project src/backend/$NAME.AppHost"
+    out ''
+    out 'Next: docs/development.md for the daily workflow, docs/before-you-ship.md before deploying.'
+    out "Log: $LOG"
+}
+
+main() {
+    local s dir tmp
+    parse_args "$@"
+    dir=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    cd -- "$dir"
+    trap on_interrupt INT TERM
+    trap on_err ERR
+
+    out "$NAME setup"
+    out ''
+    check_prerequisites
+    if [ "$ERRORS" -gt 0 ]; then
+        out ''
+        out "Prerequisites: $ERRORS problem(s). Nothing was changed."
+        exit 3
+    fi
+
+    plan_steps
+    print_plan
+    confirm_plan
+
+    tmp=${TMPDIR:-/tmp}
+    LOG=$(mktemp "${tmp%/}/myproject-setup.XXXXXX") || {
+        out 'Could not create a log file in the temp folder.'
+        exit 1
+    }
+    out ''
+    out "Setting up (log: $LOG)"
+    for s in $STEPS; do
+        "step_$s"
+    done
+    summary
+}
+
+main "$@"

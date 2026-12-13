@@ -16,8 +16,8 @@
 	}
 
 	let { user }: Props = $props();
-
 	// @feature avatars
+
 	let avatarDialogOpen = $state(false);
 	let avatarVersion = $state(Date.now());
 	// @end
@@ -31,8 +31,8 @@
 		}
 		return user?.username ?? m.common_user();
 	});
-
 	// @feature avatars
+
 	// Avatar URL with cache-busting (version bumps after upload/remove via invalidateAll)
 	const avatarUrl = $derived(
 		user?.hasAvatar && user?.id ? `/api/users/${user.id}/avatar?v=${avatarVersion}` : null

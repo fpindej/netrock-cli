@@ -8,7 +8,9 @@ namespace MyProject.Infrastructure.Persistence.Configurations;
 /// Base EF Core configuration for all entities extending <see cref="BaseEntity"/>.
 /// Configures primary key, audit columns, and soft-delete index.
 /// </summary>
-/// <remarks>Pattern documented in src/backend/AGENTS.md — update both when changing.</remarks>
+// @feature claude
+/// <remarks>Pattern documented in .claude/rules/backend.md.</remarks>
+// @end
 public abstract class BaseEntityConfiguration<TEntity> : IEntityTypeConfiguration<TEntity> where TEntity : BaseEntity
 {
     public virtual void Configure(EntityTypeBuilder<TEntity> builder)
@@ -31,7 +33,7 @@ public abstract class BaseEntityConfiguration<TEntity> : IEntityTypeConfiguratio
         // Add index on IsDeleted for better performance with soft delete filtering
         builder.HasIndex(e => e.IsDeleted);
 
-        // Global query filter — automatically excludes soft-deleted entities from all queries.
+        // Global query filter - automatically excludes soft-deleted entities from all queries.
         // Use .IgnoreQueryFilters() to explicitly query deleted entities (e.g., RestoreAsync).
         builder.HasQueryFilter(e => !e.IsDeleted);
 

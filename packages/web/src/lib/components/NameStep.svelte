@@ -21,9 +21,9 @@
 			autocomplete="off"
 			class="w-full rounded-xl border border-border-subtle bg-surface px-5 py-4 font-mono text-xl text-text-primary outline-none transition-all placeholder:text-text-muted focus:border-accent focus:ring-1 focus:ring-accent/30"
 		/>
-		{#if generator.projectName && !generator.isValidName}
+		{#if generator.projectName && generator.nameError}
 			<p class="mt-2 text-sm text-red-400">
-				Start with a letter, then letters, numbers, or hyphens only.
+				{generator.nameError}
 			</p>
 		{/if}
 	</div>

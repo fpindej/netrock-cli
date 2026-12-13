@@ -1,0 +1,53 @@
+# Contributing to MyProject
+
+> Security issues: report them privately as described in [SECURITY.md](SECURITY.md).
+
+## Getting Started
+
+1. Install the prerequisites listed in the [README](README.md#prerequisites).
+2. Start the stack: `dotnet run --project src/backend/MyProject.AppHost`
+<!-- @feature claude -->
+3. Read [CLAUDE.md](CLAUDE.md) for the conventions and [FILEMAP.md](FILEMAP.md) for change impact.
+<!-- @end -->
+
+## Making Changes
+
+- Branch from the default branch; never push to it directly.
+- Use Conventional Commits: `type(scope): imperative description`.
+- Add tests with every feature.
+<!-- @feature frontend -->
+- After a backend API change, regenerate the frontend types: `cd src/frontend && pnpm run api:generate`.
+<!-- @end -->
+
+## Checks
+
+Run these before opening a pull request and fix every failure:
+
+```bash
+# Backend (src/backend/ changed)
+dotnet build src/backend/MyProject.slnx -c Release && dotnet test src/backend/MyProject.slnx -c Release --no-build
+<!-- @feature frontend -->
+
+<!-- @feature audit -->
+<!-- @feature auth -->
+# Frontend (src/frontend/, AuditActions.cs or AppPermissions.cs changed)
+<!-- @end -->
+<!-- @feature !auth -->
+# Frontend (src/frontend/ or AuditActions.cs changed)
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !audit -->
+<!-- @feature auth -->
+# Frontend (src/frontend/ or AppPermissions.cs changed)
+<!-- @end -->
+<!-- @feature !auth -->
+# Frontend (src/frontend/ changed)
+<!-- @end -->
+<!-- @end -->
+cd src/frontend && pnpm run test && pnpm run format && pnpm run lint && pnpm run check
+<!-- @end -->
+```
+<!-- @feature frontend -->
+
+`pnpm run check` compiles the Paraglide messages itself and must report 0 errors.
+<!-- @end -->

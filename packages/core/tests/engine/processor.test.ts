@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { processTemplate } from '../../src/engine/processor.js';
+import { processTemplate, removeDanglingJsonCommas } from '../../src/engine/processor.js';
 import type { FeatureId } from '../../src/features/types.js';
 
 const enabled = new Set<FeatureId>(['core', 'auth', 'audit']);
@@ -16,9 +16,7 @@ describe('processTemplate', () => {
 
 		const result = processTemplate(input, enabled);
 		expect(result).toBe(
-			['services.AddAuth();', 'services.AddAuditTrail();', 'services.AddHealthChecks();'].join(
-				'\n'
-			)
+			['services.AddAuth();', 'services.AddAuditTrail();', 'services.AddHealthChecks();'].join('\n')
 		);
 	});
 
@@ -88,9 +86,7 @@ describe('processTemplate', () => {
 		].join('\n');
 
 		const result = processTemplate(input, enabled);
-		expect(result).toBe(
-			['base config', 'audit config', 'more audit', 'end config'].join('\n')
-		);
+		expect(result).toBe(['base config', 'audit config', 'more audit', 'end config'].join('\n'));
 	});
 
 	it('passes through files with no markers unchanged', () => {
@@ -141,5 +137,54 @@ describe('processTemplate', () => {
 
 		const result = processTemplate(input, enabled);
 		expect(result).toBe(['AddAudit();', 'AlwaysHere();'].join('\n'));
+	});
+
+	it('resolves inline spans within a line', () => {
+		const input =
+			'| Row | A<!-- @feature audit -->, audited<!-- @end --><!-- @feature jobs -->, jobs<!-- @end --> |';
+		expect(processTemplate(input, enabled)).toBe('| Row | A, audited |');
+	});
+
+	it('resolves negated inline spans', () => {
+		const input =
+			'x<!-- @feature !jobs --> (no jobs)<!-- @end --><!-- @feature !audit -->!<!-- @end -->';
+		expect(processTemplate(input, enabled)).toBe('x (no jobs)');
+	});
+
+	it('drops inline spans on lines inside a disabled block', () => {
+		const input = [
+			'<!-- @feature jobs -->',
+			'a<!-- @feature audit -->b<!-- @end -->',
+			'<!-- @end -->',
+			'c'
+		].join('\n');
+		expect(processTemplate(input, enabled)).toBe('c');
+	});
+
+	it('requires every term of a + joined tag', () => {
+		const input = [
+			'<!-- @feature auth+audit -->',
+			'both',
+			'<!-- @end -->',
+			'<!-- @feature auth+jobs -->',
+			'not both',
+			'<!-- @end -->',
+			'a<!-- @feature auth+!jobs --> no jobs<!-- @end -->'
+		].join('\n');
+		expect(processTemplate(input, enabled)).toBe(['both', 'a no jobs'].join('\n'));
+	});
+});
+
+describe('removeDanglingJsonCommas', () => {
+	it('drops a comma left before a closing brace or bracket', () => {
+		const input = ['{', '  "a": 1,', '', '  "b": [1,', '  ],', '}'].join('\n');
+		expect(removeDanglingJsonCommas(input)).toBe(
+			['{', '  "a": 1,', '', '  "b": [1', '  ]', '}'].join('\n')
+		);
+	});
+
+	it('keeps commas between entries', () => {
+		const input = ['{', '  "a": 1,', '  "b": 2', '}'].join('\n');
+		expect(removeDanglingJsonCommas(input)).toBe(input);
 	});
 });

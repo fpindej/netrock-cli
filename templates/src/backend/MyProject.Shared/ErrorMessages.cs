@@ -6,15 +6,16 @@ namespace MyProject.Shared;
 /// so that messages remain consistent, greppable, and translatable by clients via the code.
 /// <para>
 /// Codes follow <c>{nested_class}_{field_name}</c> in snake_case and are verified by
-/// <c>ErrorMessagesTests</c>. Renaming a code is a breaking change for API consumers.
+/// <c>ErrorMessagesTests</c>. The one exception is a constant renamed after its code shipped: it
+/// keeps the shipped wire code, and the rename is listed in <c>ErrorMessagesTests.FrozenRenamedCodes</c>.
+/// Renaming a code is a breaking change for API consumers.
 /// </para>
 /// <para>
 /// All client-facing messages must be static - never interpolate runtime values
 /// (role names, user IDs, framework error descriptions) into error responses.
-/// Log runtime details server-side via <c>ILogger</c> instead. The only exceptions are
-/// entries explicitly documented as carrying a dynamic message (password policy feedback,
-/// rate-limit retry hints); those keep their stable code and override <see cref="Error.Message"/>
-/// with a <c>with</c> expression.
+/// Log runtime details server-side via <c>ILogger</c> instead. The only exception is
+/// an entry explicitly documented as carrying a dynamic message (rate-limit retry hints);
+/// it keeps its stable code and overrides <see cref="Error.Message"/> with a <c>with</c> expression.
 /// </para>
 /// </summary>
 public static class ErrorMessages
@@ -42,18 +43,19 @@ public static class ErrorMessages
         public static readonly Error ResetPasswordTokenInvalid = new("auth_reset_password_token_invalid", "Invalid or expired password reset token.");
         public static readonly Error EmailVerificationFailed = new("auth_email_verification_failed", "Email verification failed. The link may have expired or already been used.");
         public static readonly Error EmailAlreadyVerified = new("auth_email_already_verified", "Email address is already verified.");
-        public static readonly Error PasswordSameAsCurrent = new("auth_password_same_as_current", "New password must be different from your current password.");
         public static readonly Error CaptchaInvalid = new("auth_captcha_invalid", "CAPTCHA verification failed. Please try again.");
 
         /// <summary>
         /// Registration rejected by ASP.NET Identity (password policy, duplicate email). The message is
-        /// overridden with the Identity error descriptions so users get actionable feedback.
+        /// deliberately generic to prevent email enumeration; Identity error codes are logged server-side.
+        /// Request validation gives actionable password-policy feedback before this point.
         /// </summary>
         public static readonly Error RegistrationInvalid = new("auth_registration_invalid", "Registration failed. Please check the provided details.");
 
         /// <summary>
-        /// New password rejected by the password policy. The message is overridden with the
-        /// Identity error descriptions so users get actionable feedback.
+        /// New password rejected by the server-side password policy. The message is static; Identity
+        /// error codes are logged server-side. Request validation gives actionable password-policy
+        /// feedback before this point.
         /// </summary>
         public static readonly Error PasswordPolicyViolation = new("auth_password_policy_violation", "The new password does not meet the password requirements.");
     }
@@ -85,7 +87,8 @@ public static class ErrorMessages
         public static readonly Error PhoneNumberTaken = new("user_phone_number_taken", "This phone number is already in use.");
         public static readonly Error UpdateFailed = new("user_update_failed", "Failed to update profile.");
         public static readonly Error DeleteFailed = new("user_delete_failed", "Failed to delete account.");
-        public static readonly Error LastSuperuserCannotDelete = new("user_last_superuser_cannot_delete", "Cannot delete your account while you are the last superuser.");
+        /// <summary>Self-deletion would leave zero platform operators. Wire code frozen for API compatibility.</summary>
+        public static readonly Error LastPlatformOperatorCannotDelete = new("user_last_superuser_cannot_delete", "Cannot delete your account while you are the last superuser.");
     }
     // @end
 
@@ -116,7 +119,8 @@ public static class ErrorMessages
         public static readonly Error DeleteFailed = new("admin_delete_failed", "Failed to delete user account.");
         public static readonly Error EmailVerificationFailed = new("admin_email_verification_failed", "Failed to verify email address.");
         public static readonly Error CreateUserFailed = new("admin_create_user_failed", "Failed to create user account.");
-        public static readonly Error LastSuperuserCannotDelete = new("admin_last_superuser_cannot_delete", "Cannot delete this user - they are the last superuser.");
+        /// <summary>Deleting the user would leave zero platform operators. Wire code frozen for API compatibility.</summary>
+        public static readonly Error LastPlatformOperatorCannotDelete = new("admin_last_superuser_cannot_delete", "Cannot delete this user - they are the last superuser.");
         public static readonly Error TwoFactorNotEnabled = new("admin_two_factor_not_enabled", "Two-factor authentication is not enabled for this user.");
         public static readonly Error DisableTwoFactorSelfAction = new("admin_disable_two_factor_self_action", "You cannot disable your own two-factor authentication from the admin panel.");
         public static readonly Error DisableTwoFactorFailed = new("admin_disable_two_factor_failed", "Failed to disable two-factor authentication.");
@@ -129,13 +133,33 @@ public static class ErrorMessages
     {
         public static readonly Error SystemRoleCannotBeDeleted = new("roles_system_role_cannot_be_deleted", "System roles cannot be deleted.");
         public static readonly Error SystemRoleCannotBeRenamed = new("roles_system_role_cannot_be_renamed", "System roles cannot be renamed.");
+        /// <summary>A rank change was requested for a built-in system role, whose rank is defined in code and converged at startup.</summary>
+        public static readonly Error SystemRoleRankCannotBeChanged = new("roles_system_role_rank_cannot_be_changed", "The rank of a system role cannot be changed.");
         public static readonly Error RoleNotFound = new("roles_role_not_found", "Role not found.");
         public static readonly Error RoleNameTaken = new("roles_role_name_taken", "A role with this name already exists.");
         public static readonly Error RoleHasUsers = new("roles_role_has_users", "Cannot delete a role that has users assigned to it.");
         public static readonly Error InvalidPermission = new("roles_invalid_permission", "One or more permission values are invalid.");
         public static readonly Error SystemRoleNameReserved = new("roles_system_role_name_reserved", "This name is reserved for a system role.");
-        public static readonly Error SuperuserPermissionsFixed = new("roles_superuser_permissions_fixed", "Superuser permissions cannot be modified.");
+        /// <summary>A platform-operator role's permissions are fixed. Wire code frozen for API compatibility.</summary>
+        public static readonly Error PlatformOperatorPermissionsFixed = new("roles_superuser_permissions_fixed", "Permissions of a role that grants all permissions cannot be modified.");
+        /// <summary>A platform-scope permission was requested for a tenant-scope role, which can never grant it.</summary>
+        public static readonly Error PlatformPermissionNotAssignable = new("roles_platform_permission_not_assignable", "Platform permissions cannot be assigned to a tenant role.");
         public static readonly Error CannotGrantUnheldPermission = new("roles_cannot_grant_unheld_permission", "Cannot grant permissions that you do not hold.");
+        /// <summary>The caller does not rank strictly above the role, or tried to give a role a rank at or above their own.</summary>
+        public static readonly Error RankInsufficient = new("roles_rank_insufficient", "You cannot manage a role at or above your own rank.");
+        /// <summary>The requested rank is negative, or not below the lowest platform role rank, which every tenant role must stay under.</summary>
+        public static readonly Error RankOutOfRange = new("roles_rank_out_of_range", "The rank must be at least 0 and below the rank of every platform role.");
+        /// <summary>A role was to be raised to a rank above 0 while a user holding it has no verified email; a ranked role carries hierarchy authority, which needs a verified email.</summary>
+        public static readonly Error RankRequiresVerifiedHolders = new("roles_rank_requires_verified_holders", "Every user holding this role must have a verified email address before it can be given this rank.");
+        public static readonly Error TargetPermissionsUnheld = new("roles_target_permissions_unheld", "You cannot manage a role that has permissions you do not hold.");
+        /// <summary>The role's users or claims kept changing concurrently while its permissions were saved; nothing was changed and the request can be retried.</summary>
+        public static readonly Error PermissionsUpdateConflict = new("roles_permissions_update_conflict", "The role's users changed while its permissions were being saved. Please try again.");
+        /// <summary>A role was to be placed relative to an anchor that does not exist, is the moved role itself, or is a platform role.</summary>
+        public static readonly Error PositionAnchorNotFound = new("roles_position_anchor_not_found", "The role to place this role relative to was not found.");
+        /// <summary>No rank is free at the requested place and the roles around it cannot be spaced out to make room.</summary>
+        public static readonly Error PositionNoRoom = new("roles_position_no_room", "There is no room for the role at this place.");
+        /// <summary>The roles kept changing concurrently while a role was being placed; nothing was changed and the request can be retried.</summary>
+        public static readonly Error PositionConflict = new("roles_position_conflict", "The roles changed while this role was being placed. Please try again.");
         public static readonly Error CreateFailed = new("roles_create_failed", "Failed to create role.");
         public static readonly Error UpdateFailed = new("roles_update_failed", "Failed to update role.");
         public static readonly Error DeleteFailed = new("roles_delete_failed", "Failed to delete role.");

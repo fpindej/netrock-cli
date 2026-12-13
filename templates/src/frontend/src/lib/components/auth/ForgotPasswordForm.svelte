@@ -18,18 +18,13 @@
 	import { AuthShell } from '$lib/components/auth';
 	// @end
 	import { toast } from '$lib/components/ui/sonner';
+	// @feature captcha
 
 	interface Props {
-		// @feature captcha
 		turnstileSiteKey: string;
-		// @end
 	}
 
-	// @feature captcha
 	let { turnstileSiteKey }: Props = $props();
-	// @end
-	// @feature !captcha
-	let {}: Props = $props();
 	// @end
 
 	let email = $state('');
@@ -94,7 +89,7 @@
 	{#if !isSubmitted}
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-col items-center gap-2 text-center">
-				<h1 class="text-2xl font-bold">{m.auth_forgotPassword_title()}</h1>
+				<h1 class="text-2xl font-bold tracking-tight">{m.auth_forgotPassword_title()}</h1>
 				<p class="text-sm text-balance text-muted-foreground">
 					{m.auth_forgotPassword_subtitle()}
 				</p>
@@ -113,8 +108,8 @@
 					onError={() => toast.error(m.auth_captcha_error())}
 					resetRef={(fn) => (resetCaptcha = fn)}
 				/>
-				<!-- @end -->
 
+				<!-- @end -->
 				<!-- @feature captcha -->
 				<Button
 					type="submit"
@@ -123,11 +118,7 @@
 				>
 				<!-- @end -->
 				<!-- @feature !captcha -->
-				<Button
-					type="submit"
-					class="w-full"
-					disabled={isLoading || cooldown.active}
-				>
+				<Button type="submit" class="w-full" disabled={isLoading || cooldown.active}>
 				<!-- @end -->
 					{#if cooldown.active}
 						{m.common_waitSeconds({ seconds: cooldown.remaining })}
@@ -152,7 +143,7 @@
 		<div class="flex flex-col items-center gap-4 py-4">
 			<IconCircle icon={MailCheck} variant="success" />
 			<div class="flex flex-col items-center gap-2 text-center">
-				<h1 class="text-2xl font-bold">{m.auth_forgotPassword_successTitle()}</h1>
+				<h1 class="text-2xl font-bold tracking-tight">{m.auth_forgotPassword_successTitle()}</h1>
 				<p class="text-sm text-balance text-muted-foreground">
 					{m.auth_forgotPassword_successDescription()}
 				</p>

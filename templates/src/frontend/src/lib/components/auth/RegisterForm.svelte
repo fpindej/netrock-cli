@@ -17,6 +17,7 @@
 	// @feature !captcha
 	import { AuthShell } from '$lib/components/auth';
 	// @end
+	import { registerFormDraft } from './register-draft';
 	// @feature oauth
 	import { OAuthProviderButtons } from '$lib/components/oauth';
 	// @end
@@ -25,19 +26,14 @@
 	import { Loader2 } from '@lucide/svelte';
 	import { registerSchema } from '$lib/schemas/auth';
 	import { superForm, defaults, setError } from 'sveltekit-superforms';
-	import { zod4 as zod } from 'sveltekit-superforms/adapters';
+	import { zod } from 'sveltekit-superforms/adapters/zod4';
+	// @feature captcha
 
 	interface Props {
-		// @feature captcha
 		turnstileSiteKey: string;
-		// @end
 	}
 
-	// @feature captcha
 	let { turnstileSiteKey }: Props = $props();
-	// @end
-	// @feature !captcha
-	let {}: Props = $props();
 	// @end
 
 	const shake = createShake();
@@ -46,8 +42,6 @@
 	let captchaToken = $state('');
 	let resetCaptcha: (() => void) | null = $state(null);
 	// @end
-
-	const DRAFT_KEY = 'register-form-draft';
 
 	const superform = superForm(defaults(zod(registerSchema)), {
 		SPA: true,
@@ -71,7 +65,7 @@
 
 				if (response.ok) {
 					toast.success(m.auth_register_success());
-					clearDraft();
+					registerFormDraft.clear();
 					const loginUrl = `${resolve(routes.login)}?email=${encodeURIComponent(form.data.email)}`;
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- path is resolved above, query string appended
 					await goto(loginUrl);
@@ -109,57 +103,24 @@
 
 	const { form: formData, submitting, enhance } = superform;
 
-	function saveDraft() {
-		try {
-			localStorage.setItem(
-				DRAFT_KEY,
-				JSON.stringify({
-					firstName: $formData.firstName,
-					lastName: $formData.lastName,
-					email: $formData.email,
-					phoneNumber: $formData.phoneNumber
-				})
-			);
-		} catch {
-			/* localStorage may be unavailable */
-		}
-	}
-
-	function loadDraft() {
-		try {
-			const raw = localStorage.getItem(DRAFT_KEY);
-			if (!raw) return;
-			const draft = JSON.parse(raw);
-			$formData.firstName = draft.firstName ?? '';
-			$formData.lastName = draft.lastName ?? '';
-			$formData.email = draft.email ?? '';
-			$formData.phoneNumber = draft.phoneNumber ?? '';
-		} catch {
-			/* ignore parse errors */
-		}
-	}
-
-	function clearDraft() {
-		try {
-			localStorage.removeItem(DRAFT_KEY);
-		} catch {
-			/* localStorage may be unavailable */
-		}
-	}
-
+	// The load must run before the save $effect below: saving an empty form removes the draft,
+	// so an earlier save would delete it before it is restored.
 	onMount(() => {
-		loadDraft();
+		const saved = registerFormDraft.load();
+		if (!saved) return;
+		$formData.firstName = saved.firstName ?? '';
+		$formData.lastName = saved.lastName ?? '';
 	});
 
 	$effect(() => {
-		saveDraft();
+		registerFormDraft.save({ firstName: $formData.firstName, lastName: $formData.lastName });
 	});
 </script>
 
 <AuthShell cardClass={cn(shake.active && 'animate-shake border-destructive')}>
 	<div class="flex flex-col gap-6">
 		<div class="flex flex-col items-center gap-2 text-center">
-			<h1 class="text-2xl font-bold">{m.auth_register_title()}</h1>
+			<h1 class="text-2xl font-bold tracking-tight">{m.auth_register_title()}</h1>
 			<p class="text-sm text-balance text-muted-foreground">
 				{m.auth_register_description()}
 			</p>
@@ -274,8 +235,8 @@
 				onError={() => toast.error(m.auth_captcha_error())}
 				resetRef={(fn) => (resetCaptcha = fn)}
 			/>
-			<!-- @end -->
 
+			<!-- @end -->
 			<!-- @feature captcha -->
 			<Button
 				type="submit"
@@ -284,11 +245,7 @@
 			>
 			<!-- @end -->
 			<!-- @feature !captcha -->
-			<Button
-				type="submit"
-				class="w-full"
-				disabled={$submitting || cooldown.active}
-			>
+			<Button type="submit" class="w-full" disabled={$submitting || cooldown.active}>
 			<!-- @end -->
 				{#if cooldown.active}
 					{m.common_waitSeconds({ seconds: cooldown.remaining })}
@@ -300,8 +257,8 @@
 				{/if}
 			</Button>
 		</form>
-
 		<!-- @feature oauth -->
+
 		<OAuthProviderButtons />
 		<!-- @end -->
 

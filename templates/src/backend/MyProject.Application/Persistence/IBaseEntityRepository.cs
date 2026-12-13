@@ -7,7 +7,9 @@ namespace MyProject.Application.Persistence;
 /// <summary>
 /// Generic repository interface for entities supporting soft delete and basic CRUD operations.
 /// </summary>
-/// <remarks>Pattern documented in src/backend/AGENTS.md — update both when changing.</remarks>
+// @feature claude
+/// <remarks>Pattern documented in .claude/rules/backend.md.</remarks>
+// @end
 /// <typeparam name="TEntity">The entity type.</typeparam>
 public interface IBaseEntityRepository<TEntity> where TEntity : BaseEntity
 {

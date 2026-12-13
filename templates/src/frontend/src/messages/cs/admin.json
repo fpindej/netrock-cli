@@ -11,12 +11,15 @@
 	"nav_admin": "Administrace",
 	"nav_adminUsers": "Uživatelé",
 	"nav_adminRoles": "Role",
+	"nav_platform": "Platforma",
 
 	"commandPalette_admin": "Administrace",
+	"commandPalette_platform": "Platforma",
 
 	"admin_users_title": "Uživatelé",
 	"admin_users_description": "Správa uživatelských účtů, rolí a přístupu.",
 	"admin_users_searchPlaceholder": "Hledat podle jména nebo e-mailu...",
+	"admin_users_searchByNamePlaceholder": "Hledat podle jména...",
 	"admin_users_noResults": "Žádní uživatelé nenalezeni.",
 	"admin_users_email": "E-mail",
 	"admin_users_name": "Jméno",
@@ -25,7 +28,18 @@
 	"admin_users_active": "Aktivní",
 	"admin_users_locked": "Zamčený",
 	"admin_users_viewDetails": "Zobrazit detail",
-	"admin_users_totalUsers": "{count} uživatelů celkem",
+	"admin_users_totalUsers": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} uživatel celkem",
+				"countPlural=few": "{count} uživatelé celkem",
+				"countPlural=many": "{count} uživatele celkem",
+				"countPlural=other": "{count} uživatelů celkem"
+			}
+		}
+	],
 	"admin_users_inviteUser": "Pozvat uživatele",
 	"admin_users_inviteDescription": "Vytvoří nový uživatelský účet a odešle pozvánku s odkazem pro nastavení hesla.",
 	"admin_users_inviteEmail": "E-mail",
@@ -59,6 +73,7 @@
 	"admin_userDetail_removeRole": "Odebrat",
 	"admin_userDetail_roleAssigned": "Role byla úspěšně přiřazena",
 	"admin_userDetail_roleAssignError": "Nepodařilo se přiřadit roli",
+	"admin_userDetail_emailVerificationRequired": "Uživatel musí ověřit svou e-mailovou adresu, než mu lze tuto roli přiřadit.",
 	"admin_userDetail_roleRemoved": "Role byla úspěšně odebrána",
 	"admin_userDetail_roleRemoveError": "Nepodařilo se odebrat roli",
 	"admin_userDetail_lockAccount": "Zamknout účet",
@@ -73,7 +88,70 @@
 	"admin_userDetail_deleteSuccess": "Uživatelský účet byl smazán",
 	"admin_userDetail_deleteError": "Nepodařilo se smazat uživatelský účet",
 	"admin_userDetail_selectRole": "Vyberte roli...",
-	"admin_userDetail_cannotManage": "Nemáte dostatečná oprávnění ke správě tohoto uživatele.",
+	"admin_userDetail_outrankTitle": "Máte vyšší úroveň než tento uživatel",
+	"admin_userDetail_outrankBody": [
+		{
+			"declarations": [
+				"input callerRoles",
+				"input targetRoles",
+				"input callerTie",
+				"input targetTie"
+			],
+			"selectors": ["callerTie", "targetTie"],
+			"match": {
+				"callerTie=no, targetTie=no": "Vaše nejvyšší role, {callerRoles}, je nad nejvyšší rolí tohoto uživatele, {targetRoles}.",
+				"callerTie=yes, targetTie=no": "Vaše nejvyšší role, {callerRoles}, jsou nad nejvyšší rolí tohoto uživatele, {targetRoles}.",
+				"callerTie=no, targetTie=yes": "Vaše nejvyšší role, {callerRoles}, je nad nejvyššími rolemi tohoto uživatele, {targetRoles}.",
+				"callerTie=yes, targetTie=yes": "Vaše nejvyšší role, {callerRoles}, jsou nad nejvyššími rolemi tohoto uživatele, {targetRoles}."
+			}
+		}
+	],
+	"admin_userDetail_outrankBodyNoRoles": "Tento uživatel nemá žádnou roli, a je tedy pod vaší úrovní.",
+	"admin_userDetail_outrankNoPermissions": "Máte vyšší úroveň než tento uživatel, ale nemáte oprávnění měnit role ani účet tohoto uživatele.",
+	"admin_userDetail_lockedTitle": "Tohoto uživatele nemůžete spravovat",
+	"admin_userDetail_lockedSameRank": [
+		{
+			"declarations": ["input targetRoles", "input targetTie"],
+			"selectors": ["targetTie"],
+			"match": {
+				"targetTie=no": "Nejvyšší role tohoto uživatele, {targetRoles}, je na vaší úrovni. Role a účet tohoto uživatele může měnit jen někdo nad vámi oběma.",
+				"targetTie=yes": "Nejvyšší role tohoto uživatele, {targetRoles}, jsou na vaší úrovni. Role a účet tohoto uživatele může měnit jen někdo nad vámi oběma."
+			}
+		}
+	],
+	"admin_userDetail_lockedSameRankNoRoles": "Jste na stejné úrovni a navzájem nad sebou nemáte pravomoc. Role a účet tohoto uživatele může měnit jen někdo nad vámi oběma.",
+	"admin_userDetail_lockedOutranks": [
+		{
+			"declarations": [
+				"input callerRoles",
+				"input targetRoles",
+				"input callerTie",
+				"input targetTie"
+			],
+			"selectors": ["callerTie", "targetTie"],
+			"match": {
+				"callerTie=no, targetTie=no": "Nejvyšší role tohoto uživatele, {targetRoles}, je nad vaší nejvyšší rolí, {callerRoles}.",
+				"callerTie=yes, targetTie=no": "Nejvyšší role tohoto uživatele, {targetRoles}, je nad vašimi nejvyššími rolemi, {callerRoles}.",
+				"callerTie=no, targetTie=yes": "Nejvyšší role tohoto uživatele, {targetRoles}, jsou nad vaší nejvyšší rolí, {callerRoles}.",
+				"callerTie=yes, targetTie=yes": "Nejvyšší role tohoto uživatele, {targetRoles}, jsou nad vašimi nejvyššími rolemi, {callerRoles}."
+			}
+		}
+	],
+	"admin_userDetail_lockedOutranksNoRoles": "Tento uživatel je nad vaší úrovní.",
+	"admin_userDetail_lockedSelf": "Toto je váš vlastní účet. Vaše role musí změnit někdo s vyšší úrovní.",
+	"admin_userDetail_removeRoleNamed": "Odebrat roli {role}",
+	"admin_userDetail_assignOrdered": "Seřazeno od nejvyšší úrovně. Role, které uživatel už má, nejsou uvedeny.",
+	"admin_userDetail_belowYourLevel": "Pod vaší úrovní",
+	"admin_userDetail_canAssign": "Lze přiřadit",
+	"admin_userDetail_assignmentUnavailable": "Nepodařilo se načíst, co můžete s tímto uživatelem dělat. Akce s rolemi a účtem jsou dočasně nedostupné.",
+	"admin_userDetail_needsVerifiedEmail": "Vyžaduje ověřený e-mail",
+	"admin_userDetail_reasonAssignRolesNotHeld": "Ke změně rolí je potřeba users.assign_roles",
+	"admin_userDetail_reasonSelf": "Vlastní role měnit nemůžete",
+	"admin_userDetail_reasonTargetNotOutranked": "Tento uživatel nemá nižší úroveň než vy",
+	"admin_userDetail_noAssignableRoles": "Žádné role, které můžete přiřadit",
+	"admin_userDetail_verifiedEmailNote": "Přiřazení role nad úrovní Bez pravomoci vyžaduje, aby měl uživatel ověřený e-mail.",
+	"admin_userDetail_roleAssignEscalation": "Nelze přiřadit roli, která uděluje oprávnění, jež nemáte.",
+	"admin_userDetail_lastRoleHolder": "Tento uživatel je posledním držitelem role, proto ji nelze odebrat.",
 	"admin_userDetail_verifyEmail": "Ověřit",
 	"admin_userDetail_verifyEmailSuccess": "E-mailová adresa byla úspěšně ověřena",
 	"admin_userDetail_verifyEmailError": "Nepodařilo se ověřit e-mailovou adresu",
@@ -88,18 +166,158 @@
 	"admin_pii_emailMasked": "E-mail skryt",
 
 	"admin_roles_title": "Role",
-	"admin_roles_description": "Zobrazení rolí a počtů přiřazených uživatelů.",
+	"admin_roles_description": "Seřazeno podle úrovně od nejvyšší. Role může spravovat role a uživatele na úrovních pod ní.",
 	"admin_roles_name": "Role",
 	"admin_roles_noResults": "Žádné role nenalezeny.",
 	"admin_roles_system": "Systémová",
+	"admin_roles_platform": "Platformní",
 	"admin_roles_createRole": "Vytvořit roli",
 	"admin_roles_createRoleDescription": "Vytvořit novou vlastní roli. Oprávnění lze přiřadit po vytvoření.",
+	"admin_roles_createStartsInNoAuthority": "Nové role začínají v úrovni Bez pravomoci. Pravomoc roli dáte tak, že ji po vytvoření přesunete.",
 	"admin_roles_namePlaceholder": "Zadejte název role...",
 	"admin_roles_descriptionLabel": "Popis",
 	"admin_roles_descriptionPlaceholder": "Volitelný popis...",
 	"admin_roles_createSuccess": "Role byla úspěšně vytvořena",
 	"admin_roles_createError": "Nepodařilo se vytvořit roli",
-	"admin_roles_userCountLabel": "{count} uživatelů",
+	"admin_roles_userCountLabel": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} uživatel",
+				"countPlural=few": "{count} uživatelé",
+				"countPlural=many": "{count} uživatele",
+				"countPlural=other": "{count} uživatelů"
+			}
+		}
+	],
+	"admin_roles_authorityUnavailable": "Vaši úroveň se nepodařilo načíst, proto se vaše místo v žebříčku nezobrazuje. U každé role stále vidíte, zda ji můžete měnit.",
+	"admin_roles_signedInAs": "Jste přihlášeni jako {roles}",
+	"admin_roles_signedInNoRoles": "Nemáte žádnou roli",
+	"admin_roles_manageCount": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Můžete měnit {count} roli pod vaší úrovní.",
+				"countPlural=few": "Můžete měnit {count} role pod vaší úrovní.",
+				"countPlural=many": "Můžete měnit {count} role pod vaší úrovní.",
+				"countPlural=other": "Můžete měnit {count} rolí pod vaší úrovní."
+			}
+		}
+	],
+	"admin_roles_viewOnlyBanner": "Role můžete zobrazit, ale ne měnit: ke změnám je potřeba oprávnění roles.manage.",
+	"admin_roles_legendYourLevel": "Vaše úroveň",
+	"admin_roles_platformScope": "Platformní rozsah",
+	"admin_roles_platformScopeHint": "Platformní role mají vždy vyšší úroveň než všechny role tenanta.",
+	"admin_roles_tenantScope": "Rozsah tenanta",
+	"admin_roles_tenantScopeHint": "Vestavěné role mají pevnou úroveň. Vlastní role se mohou k úrovni připojit, nebo stát mezi dvěma.",
+	"admin_roles_platformLadderLabel": "Role platformního rozsahu, od nejvyšší úrovně",
+	"admin_roles_tenantLadderLabel": "Role rozsahu tenanta, od nejvyšší úrovně",
+	"admin_roles_scopeBoundary": "Hranice platformy a tenanta",
+	"admin_roles_custom": "Vlastní",
+	"admin_roles_youHoldThis": "Tuto roli máte",
+	"admin_roles_canManage": "Můžete měnit",
+	"admin_roles_locked": "Uzamčeno",
+	"admin_roles_viewOnly": "Jen zobrazení",
+	"admin_roles_reasonRankAbove": "Nad vámi",
+	"admin_roles_reasonRankEqual": "Vaše úroveň",
+	"admin_roles_reasonHeld": "Vaše úroveň - jen popis",
+	"admin_roles_reasonPermissionsNotHeld": "Uděluje {permissions}, které nemáte",
+	"admin_roles_reasonPermissionsNotHeldGeneric": "Uděluje oprávnění, která nemáte",
+	"admin_roles_reasonRolesManageNotHeld": "Ke změně rolí je potřeba roles.manage",
+	"admin_roles_reasonSystemPermissionsOnly": "Jen oprávnění - systémová role",
+	"admin_roles_moreCount": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "a {count} další",
+				"countPlural=few": "a {count} další",
+				"countPlural=many": "a {count} dalšího",
+				"countPlural=other": "a {count} dalších"
+			}
+		}
+	],
+	"admin_roles_youAreHere": "Jste zde.",
+	"admin_roles_youAreHereBody": "Vše nad touto čarou je pro vás uzamčeno. Pod ní můžete měnit role, které udělují jen oprávnění, jež máte, a uživatele, jejichž nejvyšší role je pod vaší úrovní.",
+	"admin_roles_youAreHereBodyViewOnly": "Role pod touto čarou jsou pod vaší úrovní. K jejich změně je potřeba oprávnění roles.manage.",
+	"admin_roles_youAreHereBodyNoAuthority": "Jste na úrovni Bez pravomoci, proto jsou pro vás všechny role uzamčeny.",
+	"admin_roles_you": "Vy",
+	"admin_roles_sameLevel": "Stejná úroveň: žádná z rolí nemá přednost před druhou.",
+	"admin_roles_fixedLevel": "Pevná úroveň · role se k ní mohou připojit",
+	"admin_roles_noAuthority": "Bez pravomoci",
+	"admin_roles_noAuthorityStart": "Zde začínají nové role",
+	"admin_roles_noAuthorityBody": "Role zde udělují oprávnění, ale nemají přednost před nikým.",
+	"admin_roles_howRanksWork": "Jak fungují úrovně",
+	"admin_roles_ruleUserLevel": "Úroveň uživatele je úroveň jeho nejvyšší role.",
+	"admin_roles_ruleSameLevel": "Role na stejné úrovni se nemohou navzájem spravovat a jejich uživatelé také ne.",
+	"admin_roles_ruleStrictlyHigher": "Uživatele nebo roli můžete spravovat jen tehdy, když je vaše úroveň nad jejich.",
+	"admin_roles_ruleHoldPermissions": "Ke správě role musíte mít i všechna oprávnění, která uděluje.",
+	"admin_roles_ruleFixedLevels": "Vestavěné role mají pevnou úroveň. Vlastní role se mohou k úrovni připojit, nebo stát mezi dvěma, vždy pod vaší vlastní. Nové role začínají v úrovni Bez pravomoci.",
+	"admin_roles_rulePlatform": "Platformní role jsou vždy nad rolemi tenanta.",
+	"admin_roles_openRole": "Otevřít roli",
+	"admin_roles_viewRole": "Zobrazit roli",
+	"admin_roles_openRoleNamed": "Otevřít roli {name}, {status}",
+	"admin_roles_viewRoleNamed": "Zobrazit roli {name}, {status}",
+	"admin_roles_move": "Přesunout",
+	"admin_roles_moveRoleNamed": "Přesunout roli {name}",
+	"admin_roles_moveTitle": "Přesunout {role}",
+	"admin_roles_moveDescription": "Vyberte, kde má role {role} stát. Její oprávnění se nemění.",
+	"admin_roles_moveSuccess": "Role {role} byla přesunuta",
+	"admin_roles_moveError": "Roli se nepodařilo přesunout",
+	"admin_roles_moveNoPlaces": "Tato role má pevnou úroveň a nelze ji přesunout.",
+	"admin_roles_moveLoadError": "Nepodařilo se načíst místa, kam lze roli přesunout.",
+	"admin_roles_moveRetry": "Zkusit znovu",
+	"admin_roles_moveLoading": "Načítání míst",
+	"admin_roles_dragBannerHint": "Přetáhněte roli, nebo použijte Přesunout.",
+	"admin_roles_dragHandle": "Přetáhněte na nové místo, nebo použijte Přesunout",
+	"admin_roles_dragStarted": "Přesouváte roli {role}. Pusťte ji na zvýrazněné místo, nebo přesun zrušte klávesou Escape.",
+	"admin_roles_dragCancelled": "Role {role} nebyla přesunuta.",
+	"admin_roles_dragHint": "Pusťte ji na zvýrazněné místo",
+	"admin_roles_dragNoPlaces": "Tuto roli není kam přesunout",
+	"admin_roles_dropJoinLevel": "Připojit k této úrovni",
+	"admin_roles_placementListLabel": "Místa pro roli {role}",
+	"admin_roles_placementJoin": "Připojit k úrovni {roles}",
+	"admin_roles_placementNewLevel": "Nová úroveň zde",
+	"admin_roles_placementOwnLevel": "Vlastní úroveň",
+	"admin_roles_placementGapAbove": "nad {roles}",
+	"admin_roles_placementGapBelow": "pod {roles}",
+	"admin_roles_placementCurrent": "(současné místo)",
+	"admin_roles_placementReasonSystemRoleFixed": "Systémové a platformní role mají pevnou úroveň",
+	"admin_roles_placementReasonRoleAtOrAboveYou": "Tato role je na vaší úrovni nebo výš",
+	"admin_roles_placementReasonAtOrAboveYou": "Vaše úroveň nebo výš",
+	"admin_roles_placementReasonHoldersNotVerified": "Všichni uživatelé s touto rolí musí ověřit e-mail",
+	"admin_roles_placementReasonNoRoom": "Není místo: v cestě je role, kterou nemůžete měnit",
+	"admin_roles_placementPreviewTitle": "Po přesunu",
+	"admin_roles_placementPreviewEmpty": "Vyberte místo a uvidíte, co se změní.",
+	"admin_roles_placementPreviewJoin": "Role {role} se připojí k úrovni {roles}: žádná role na úrovni nemá přednost před ostatními.",
+	"admin_roles_placementPreviewBetween": "Role {role} bude pod {above} a nad {below}.",
+	"admin_roles_placementPreviewAbove": "Role {role} bude nad {below}.",
+	"admin_roles_placementPreviewNoAuthority": "Role {role} přejde do úrovně Bez pravomoci: oprávnění si ponechá, ale nebude mít přednost před nikým.",
+	"admin_roles_placementPreviewOutranks": "Její uživatelé budou mít přednost před uživateli, jejichž nejvyšší role je {roles}.",
+	"admin_roles_placementVerifiedHint": "Přesun výš vyžaduje, aby všichni uživatelé s touto rolí měli ověřenou e-mailovou adresu.",
+	"admin_roles_positionNoRoom": "Na tomto místě není prostor. Vyberte jiné místo.",
+	"admin_roles_positionAnchorNotFound": "Role u tohoto místa už neexistuje. Vyberte místo znovu.",
+	"admin_roles_positionConflict": "Role se během úprav změnily. Vyberte místo znovu.",
+	"admin_roles_positionRoleNotFound": "Tato role už neexistuje.",
+	"admin_roles_positionInvalid": "Toto místo už nelze použít. Vyberte místo znovu.",
+	"admin_roles_positionRankInsufficient": "Nemůžete přesunout roli na vaší úrovni nebo výš, ani roli přesunout na vaši úroveň nebo výš.",
+	"admin_roles_positionOutOfRange": "Toto místo je mimo úrovně, které mohou vlastní role používat.",
+	"admin_roles_positionSystemRoleFixed": "Systémové role mají pevnou úroveň a nelze je přesunout.",
+	"admin_roles_positionRequiresVerifiedHolders": "Všichni uživatelé s touto rolí musí ověřit svou e-mailovou adresu, než lze roli přesunout výš.",
+	"admin_roles_placementRespacing": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} další role se posune, aby vzniklo místo; pořadí rolí se nemění.",
+				"countPlural=few": "{count} další role se posunou, aby vzniklo místo; pořadí rolí se nemění.",
+				"countPlural=many": "{count} další role se posune, aby vzniklo místo; pořadí rolí se nemění.",
+				"countPlural=other": "{count} dalších rolí se posune, aby vzniklo místo; pořadí rolí se nemění."
+			}
+		}
+	],
 	"admin_roles_detailTitle": "Detail role",
 	"admin_roles_detailDescription": "Zobrazení a úprava názvu a popisu role.",
 	"admin_roles_systemNameReadonly": "Názvy systémových rolí nelze měnit.",
@@ -118,8 +336,49 @@
 	"admin_roles_deleteError": "Nepodařilo se smazat roli",
 	"admin_roles_noPermissions": "Žádná oprávnění",
 	"admin_roles_implicitFullAccess": "Implicitní plný přístup",
+	"admin_roles_rankInsufficient": "Nemůžete měnit roli na stejné nebo vyšší úrovni, než je ta vaše.",
+	"admin_roles_targetPermissionsUnheld": "Nemůžete spravovat roli s oprávněními, která sami nemáte.",
+	"admin_roles_platformPermissionNotAssignable": "Platformní oprávnění lze udělit pouze platformním rolím.",
+	"admin_roles_permissionsUpdateConflict": "Uživatelé této role se během ukládání oprávnění změnili. Zkuste to prosím znovu.",
+	"admin_roles_cannotManageNotice": "Tuto roli nemůžete měnit, protože je na stejné nebo vyšší úrovni než vy nebo má oprávnění, která nemáte.",
+	"admin_roles_descriptionOnlyNotice": "Tuto roli máte přiřazenou, takže můžete upravit její popis, ale ne její název, úroveň ani oprávnění.",
+	"admin_roles_permissionsFixedNotice": "Tato role implicitně uděluje všechna oprávnění, proto její oprávnění nelze upravit.",
+	"admin_roles_permissionsRankNotice": "Nemůžete měnit oprávnění role na stejné nebo vyšší úrovni, než je ta vaše.",
 
-	"admin_warning_rolesUnavailable": "Nepodařilo se načíst dostupné role. Přiřazování rolí je dočasně nedostupné.",
+	"admin_roles_positionTitle": "Pozice",
+	"admin_roles_positionDescription": "Kde tato role stojí mezi ostatními rolemi.",
+	"admin_roles_positionListLabel": "Úrovně kolem role {role}, od nejvyšší",
+	"admin_roles_positionSameLevel": "Na stejné úrovni jako {roles}",
+	"admin_roles_positionBelow": "Pod {roles}",
+	"admin_roles_positionAbove": "Nad {roles}",
+	"admin_roles_positionBelowPlatform": "Pod platformními rolemi",
+	"admin_roles_positionHighest": "Nejvyšší úroveň",
+	"admin_roles_positionAboveTenant": "Nad všemi rolemi tenanta",
+	"admin_roles_positionMoreAbove": "Další úrovně výše",
+	"admin_roles_positionMoreBelow": "Další úrovně níže",
+	"admin_roles_positionOutranks": "Uživatelé, jejichž nejvyšší role je {role}, mají přednost před uživateli, jejichž nejvyšší role je {roles}.",
+	"admin_roles_positionOutranksRoleless": "Uživatelé, jejichž nejvyšší role je {role}, mají přednost jen před uživateli bez rolí.",
+	"admin_roles_positionOutranksNoOne": "Uživatelé, jejichž nejvyšší role je {role}, nemají přednost před nikým.",
+	"admin_roles_positionManagedBy": "Uživatelé s rolí nad ní, například {roles}, mohou spravovat uživatele s rolí {role}, pokud mají odpovídající oprávnění.",
+	"admin_roles_positionRolesUnavailable": "Ostatní role se nepodařilo načíst, proto role kolem této nejsou zobrazeny.",
+	"admin_roles_thisRole": "Tato role",
+	"admin_roles_apiRank": "Hodnota rank v API: {rank}",
+	"admin_roles_youDoNotHold": "Toto oprávnění nemáte",
+	"admin_roles_platformGroupsHidden": "Skupiny platformních oprávnění ({groups}) zde nejsou: lze je udělit jen platformním rolím.",
+	"admin_roles_deleteDescription": "Smazání role nelze vrátit. Smazat lze jen vlastní role, které nemá žádný uživatel.",
+	"admin_roles_deleteBlocked": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Tuto roli má {count} uživatel. Nejprve mu ji odeberte.",
+				"countPlural=few": "Tuto roli mají {count} uživatelé. Nejprve jim ji odeberte.",
+				"countPlural=many": "Tuto roli má {count} uživatele. Nejprve jim ji odeberte.",
+				"countPlural=other": "Tuto roli má {count} uživatelů. Nejprve jim ji odeberte."
+			}
+		}
+	],
+
 	"admin_warning_permissionsUnavailable": "Nepodařilo se načíst oprávnění. Úprava oprávnění je dočasně nedostupná.",
 
 	"serverError_failedToLoadUsers": "Nepodařilo se načíst uživatele",

@@ -4,6 +4,7 @@ import { generateProject } from '../../src/engine/generator.js';
 import { registerAllManifests } from '../../src/manifests/index.js';
 import { createFsSource } from '../../src/engine/fs-source.js';
 import { presets } from '../../src/presets/index.js';
+import { resolveFeatures } from '../../src/graph/resolver.js';
 import type { TemplateSource } from '../../src/engine/types.js';
 import type { FeatureId } from '../../src/features/types.js';
 
@@ -15,13 +16,17 @@ beforeAll(() => {
 	source = createFsSource(templatesDir);
 });
 
-/** Generates a sorted file list for snapshotting. */
+/** Generates a sorted file list for snapshotting, with dependencies resolved as the UI and scripts do. */
 function generateFileList(
 	features: FeatureId[],
 	featureOptions?: Map<FeatureId, Set<string>>
 ): string[] {
 	const result = generateProject(
-		{ projectName: 'snapshot-app', features: new Set<FeatureId>(features), featureOptions },
+		{
+			projectName: 'snapshot-app',
+			features: resolveFeatures(new Set<FeatureId>(features)),
+			featureOptions
+		},
 		source
 	);
 	return [...result.files.map((f) => f.path), ...result.binaryFiles.map((f) => f.path)].sort();
@@ -34,7 +39,11 @@ function generateFileContent(
 	featureOptions?: Map<FeatureId, Set<string>>
 ): string {
 	const result = generateProject(
-		{ projectName: 'snapshot-app', features: new Set<FeatureId>(features), featureOptions },
+		{
+			projectName: 'snapshot-app',
+			features: resolveFeatures(new Set<FeatureId>(features)),
+			featureOptions
+		},
 		source
 	);
 	const file = result.files.find((f) => f.path.endsWith(filePathSuffix));
@@ -68,9 +77,8 @@ describe('file list snapshots', () => {
 		expect(files).toMatchSnapshot();
 	});
 
-	it('minimal preset (core + auth) file list', () => {
-		const preset = presets.find((p) => p.id === 'minimal')!;
-		const files = generateFileList(preset.features as FeatureId[]);
+	it('core + auth file list', () => {
+		const files = generateFileList(['core', 'auth']);
 		expect(files).toMatchSnapshot();
 	});
 
@@ -274,7 +282,7 @@ describe('frontend feature gate content', () => {
 	/** Helper to generate and return only frontend files. */
 	function generateFrontend(features: FeatureId[]) {
 		const result = generateProject(
-			{ projectName: 'test-app', features: new Set<FeatureId>(features) },
+			{ projectName: 'test-app', features: resolveFeatures(new Set<FeatureId>(features)) },
 			source
 		);
 		return result.files.filter((f) => f.path.startsWith('src/frontend/'));
@@ -317,10 +325,10 @@ describe('frontend feature gate content', () => {
 			).toHaveLength(0);
 		});
 
-		it('permissions.ts has SystemRoles but not Permissions', () => {
+		it('permissions.ts has the helpers but not Permissions', () => {
 			const file = findFile(files, 'permissions.ts');
 			expect(file).toBeDefined();
-			expect(file!.content).toContain('export const SystemRoles');
+			expect(file!.content).toContain('export function hasPermission');
 			expect(file!.content).not.toContain('export const Permissions');
 		});
 
@@ -369,8 +377,8 @@ describe('frontend feature gate content', () => {
 			expect(file!.content).not.toContain("'oauth_providers.view'");
 		});
 
-		it('AppSidebar has no Clock or KeyRound icons', () => {
-			const file = findFile(files, 'AppSidebar.svelte');
+		it('admin nav has no Clock or KeyRound icons', () => {
+			const file = findFile(files, 'admin-nav.ts');
 			expect(file).toBeDefined();
 			expect(file!.content).toContain('Users');
 			expect(file!.content).toContain('Shield');
@@ -551,7 +559,7 @@ describe('no residual markers', () => {
 			const result = generateProject(
 				{
 					projectName: 'test',
-					features: new Set<FeatureId>(combo.features),
+					features: resolveFeatures(new Set<FeatureId>(combo.features)),
 					featureOptions: combo.featureOptions
 				},
 				source

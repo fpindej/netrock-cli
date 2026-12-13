@@ -44,10 +44,10 @@ public sealed class AuthenticationOptions
     {
         /// <summary>
         /// Gets or sets the symmetric signing key for JWT tokens.
-        /// Must be at least 32 characters for HMAC-SHA256.
+        /// Must be at least 64 characters to provide a full-entropy HMAC-SHA256 key.
         /// </summary>
         [Required]
-        [MinLength(32)]
+        [MinLength(64)]
         public string Key { get; init; } = string.Empty;
 
         /// <summary>
@@ -66,7 +66,7 @@ public sealed class AuthenticationOptions
 
         /// <summary>
         /// Gets or sets the JWT access token lifetime.
-        /// Defaults to 10 minutes. Valid range: 1 minute - 2 hours.
+        /// Defaults to 10 minutes. Valid range: 1 minute – 2 hours.
         /// </summary>
         public TimeSpan AccessTokenLifetime { get; [UsedImplicitly] init; } = TimeSpan.FromMinutes(10);
 
@@ -128,16 +128,32 @@ public sealed class AuthenticationOptions
         public sealed class RefreshTokenOptions : IValidatableObject
         {
             /// <summary>
+            /// Upper bound for <see cref="ReuseGracePeriod"/>. Anything that must outlive the grace window
+            /// (e.g. used-token retention in the refresh token cleanup job) must stay above this value.
+            /// </summary>
+            public static readonly TimeSpan MaxReuseGracePeriod = TimeSpan.FromMinutes(2);
+
+            /// <summary>
             /// Gets or sets the refresh token lifetime for persistent (remember-me) sessions.
-            /// Defaults to 7 days. Valid range: 1 day - 365 days.
+            /// Defaults to 7 days. Valid range: 1 day – 365 days.
             /// </summary>
             public TimeSpan PersistentLifetime { get; [UsedImplicitly] init; } = TimeSpan.FromDays(7);
 
             /// <summary>
             /// Gets or sets the refresh token lifetime for non-persistent (session) logins.
-            /// Defaults to 24 hours. Valid range: 10 minutes - 30 days. Must be <= PersistentLifetime.
+            /// Defaults to 24 hours. Valid range: 10 minutes – 30 days. Must be ≤ PersistentLifetime.
             /// </summary>
             public TimeSpan SessionLifetime { get; [UsedImplicitly] init; } = TimeSpan.FromHours(24);
+
+            /// <summary>
+            /// Gets or sets how long after a refresh token is used it may be presented again without
+            /// being treated as stolen. Covers legitimate concurrent refreshes (multiple tabs, SSR plus
+            /// browser requests) that race on the same token. Within this window a re-presented token
+            /// yields a new sibling token in the same lineage (same absolute expiry); after it, reuse
+            /// revokes all of the user's sessions. Defaults to 30 seconds. Valid range: 0 - 2 minutes.
+            /// Zero disables the grace window, so any reuse triggers revocation.
+            /// </summary>
+            public TimeSpan ReuseGracePeriod { get; [UsedImplicitly] init; } = TimeSpan.FromSeconds(30);
 
             /// <inheritdoc />
             public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -154,6 +170,13 @@ public sealed class AuthenticationOptions
                     yield return new ValidationResult(
                         $"SessionLifetime must be between 10 minutes and 30 days, but was {SessionLifetime}.",
                         [nameof(SessionLifetime)]);
+                }
+
+                if (ReuseGracePeriod < TimeSpan.Zero || ReuseGracePeriod > MaxReuseGracePeriod)
+                {
+                    yield return new ValidationResult(
+                        $"ReuseGracePeriod must be between 0 and {MaxReuseGracePeriod}, but was {ReuseGracePeriod}.",
+                        [nameof(ReuseGracePeriod)]);
                 }
 
                 if (SessionLifetime > PersistentLifetime)
@@ -174,7 +197,7 @@ public sealed class AuthenticationOptions
     {
         /// <summary>
         /// Gets or sets the lifetime of a two-factor challenge token.
-        /// Defaults to 5 minutes. Valid range: 1 minute - 15 minutes.
+        /// Defaults to 5 minutes. Valid range: 1 minute – 15 minutes.
         /// </summary>
         public TimeSpan ChallengeLifetime { get; [UsedImplicitly] init; } = TimeSpan.FromMinutes(5);
 
@@ -220,7 +243,7 @@ public sealed class AuthenticationOptions
 
         /// <summary>
         /// Gets or sets the email token lifetime.
-        /// Defaults to 24 hours. Valid range: 1 hour - 7 days.
+        /// Defaults to 24 hours. Valid range: 1 hour – 7 days.
         /// </summary>
         public TimeSpan Lifetime { get; [UsedImplicitly] init; } = TimeSpan.FromHours(24);
 

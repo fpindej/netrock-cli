@@ -23,11 +23,32 @@ internal record AdminUserListResponse(List<AdminUserResponse> Items, int TotalCo
     int TotalPages, bool HasPreviousPage, bool HasNextPage);
 
 // Admin - Roles
-internal record AdminRoleResponse(Guid Id, string Name, string? Description, bool IsSystem, int UserCount);
+internal record AdminRoleResponse(Guid Id, string Name, string? Description, bool IsSystem, int UserCount,
+    int Rank, string Scope, bool GrantsAllPermissions, bool CanManage, bool CanEditDescription, bool HeldByCaller,
+    string? LockReason, List<string> MissingPermissions);
 internal record RoleDetailResponse(Guid Id, string Name, string? Description, bool IsSystem,
-    List<string> Permissions, int UserCount);
+    List<string> Permissions, int UserCount, int Rank, string Scope, bool GrantsAllPermissions, bool CanManage,
+    bool CanEditDescription, bool HeldByCaller, string? LockReason, List<string> MissingPermissions,
+    RankRangeResponse? RankRange, bool? HasUnverifiedHolders, List<string> GrantablePermissions);
+internal record RankRangeResponse(int Min, int Max, bool LimitedByCeiling);
+internal record RoleReferenceResponse(Guid Id, string Name);
+internal record CallerRoleAuthorityResponse(int Rank, List<RoleReferenceResponse> HighestRoles, bool CanManageRoles,
+    RankRangeResponse? NewRoleRankRange, int? TenantRankCeiling);
 internal record CreateRoleResponse(Guid Id);
-internal record PermissionGroupResponse(string Category, List<string> Permissions);
+internal record RolePlacementsResponse(Guid RoleId, int CurrentRank, List<RolePlacementOptionResponse> Options);
+internal record RolePlacementOptionResponse(Guid? AnchorRoleId, string? AnchorRoleName, string Placement, bool CanPlace,
+    string? LockReason, bool IsCurrent, int RespacedRoleCount);
+internal record RolePositionResponse(int Rank, List<Guid> RespacedRoleIds);
+
+// Admin - User role assignment
+internal record UserRoleAssignmentResponse(string Relation, int CallerRank, int TargetRank,
+    List<RoleReferenceResponse> CallerHighestRoles, List<RoleReferenceResponse> TargetHighestRoles, bool CanManage,
+    bool CanAssignRoles, bool CanManageTwoFactor, bool CanViewAuditTrail, List<AssignedRoleResponse> CurrentRoles, List<AssignableRoleResponse> AssignableRoles);
+internal record AssignedRoleResponse(Guid Id, string Name, int Rank, string Scope, bool IsSystem, bool CanRemove,
+    string? LockReason);
+internal record AssignableRoleResponse(Guid Id, string Name, int Rank, string Scope, bool IsSystem, bool CanAssign,
+    string? LockReason, List<string> MissingPermissions);
+internal record PermissionGroupResponse(string Category, string Scope, List<string> Permissions);
 
 // Jobs
 internal record RecurringJobResponse(string Id, string Cron, DateTimeOffset? NextExecution,

@@ -1,3 +1,4 @@
+// @feature auth
 using MyProject.Application.Features.Jobs.Dtos;
 using MyProject.WebApi.Features.Admin.Dtos.Jobs;
 
@@ -49,3 +50,4 @@ internal static class JobsMapper
         Error = output.Error
     };
 }
+// @end

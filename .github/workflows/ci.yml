@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every pull request, so stacked PRs (based on another feature branch) get checks too
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,8 +12,9 @@ concurrency:
 
 jobs:
   unit-tests:
-    name: Unit & snapshot tests
+    name: Core tests, web check and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -25,39 +26,67 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @netrock/core test
 
-  dotnet-matrix:
-    name: "Build & test: ${{ matrix.name }}"
+      - name: Core type check
+        run: pnpm --filter @netrock/core check
+
+      - name: Core tests
+        run: pnpm --filter @netrock/core test
+
+      - name: Core build
+        run: pnpm --filter @netrock/core build
+
+      - name: Web check
+        run: pnpm --filter @netrock/web check
+
+      - name: Web build
+        run: pnpm --filter @netrock/web build
+
+  backend-matrix:
+    name: 'Backend: ${{ matrix.name }}'
     runs-on: ubuntu-latest
     needs: unit-tests
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: core-only
-            features: core
-          - name: minimal (core + auth)
-            features: core,auth
-          - name: core + auth + 2fa
-            features: core,auth,2fa
-          - name: core + auth + oauth
-            features: core,auth,oauth
-          - name: core + auth + jobs
-            features: core,auth,jobs
-          - name: core + auth + audit + admin
-            features: core,auth,audit,admin
-          - name: core + auth + file-storage + avatars
-            features: core,auth,file-storage,avatars
+          - name: preset minimal
+            preset: minimal
+          - name: preset minimal + frontend
+            preset: minimal
+            features: frontend
+          - name: preset standard
+            preset: standard
+          - name: preset full
+            preset: full
+          - name: preset full + frontend
+            preset: full
+            features: frontend
+          - name: core + email
+            features: core,email
+          - name: core + jobs
+            features: core,jobs
           - name: core + audit
             features: core,audit
-          - name: core + auth + captcha
+          - name: core + file-storage
+            features: core,file-storage
+          - name: auth + 2fa
+            features: core,auth,2fa
+          - name: auth + oauth (google only)
+            features: core,auth,oauth
+            options: oauth:google
+          - name: auth + captcha
             features: core,auth,captcha
-          - name: api-only (full backend)
-            features: core,auth,2fa,oauth,captcha,jobs,file-storage,avatars,audit,admin,aspire
-          - name: full (all features)
-            features: core,auth,2fa,oauth,captcha,jobs,file-storage,avatars,audit,admin,aspire,frontend
-
+          - name: auth + avatars
+            features: core,auth,avatars
+          - name: auth + jobs + audit (no admin)
+            features: core,auth,jobs,audit
+          - name: full minus jobs
+            features: core,auth,2fa,oauth,captcha,file-storage,avatars,audit,admin,claude,claude-skills,frontend
+            options: oauth:google,github,microsoft,apple,discord,facebook,gitlab,linkedin,slack,twitch
+    env:
+      APP_DIR: ${{ github.workspace }}/../ci-app
     steps:
       - uses: actions/checkout@v7
 
@@ -70,8 +99,32 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
-          dotnet-quality: preview
+          global-json-file: templates/global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('templates/src/backend/**/*.csproj', 'templates/src/backend/Directory.Packages.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # The Aspire CLI version is read from Aspire.Hosting.AppHost, which DnxPinned pairs the CLI with.
+      - name: Read Aspire version
+        id: aspire
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*Include="Aspire\.Hosting\.AppHost" Version="\([^"]*\)".*/\1/p' templates/src/backend/Directory.Packages.props)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Aspire.Hosting.AppHost needs a literal version in Directory.Packages.props (got '${version}')"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # Aspire CLI bundle (dashboard, DCP) that the AppHost build provisions on first use.
+      # Keyed on the Aspire version only; no restore-keys, so another version's bundle is never reused.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.aspire
+          key: aspire-${{ runner.os }}-${{ steps.aspire.outputs.version }}
 
       - run: pnpm install --frozen-lockfile
 
@@ -80,13 +133,117 @@ jobs:
 
       - name: Generate project
         run: |
-          pnpm tsx scripts/generate-ci.ts \
-            --name ci-test \
-            --features "${{ matrix.features }}" \
-            --output /tmp/ci-output
+          set -euo pipefail
+          args=(--name CiTest --output "$APP_DIR" --port 14100)
+          if [ -n "${{ matrix.preset }}" ]; then args+=(--preset "${{ matrix.preset }}"); fi
+          if [ -n "${{ matrix.features }}" ]; then args+=(--features "${{ matrix.features }}"); fi
+          if [ -n "${{ matrix.options }}" ]; then args+=(--options "${{ matrix.options }}"); fi
+          pnpm tsx scripts/generate-ci.ts "${args[@]}"
 
-      - name: dotnet build
-        run: dotnet build /tmp/ci-output/src/backend/CiTest.slnx --nologo
+      - name: Validate generated YAML
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          set -euo pipefail
+          [ -d .github ] || { echo "no .github folder"; exit 0; }
+          find .github -name '*.yml' -o -name '*.yaml' | while read -r f; do
+            ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f"
+            echo "ok $f"
+          done
 
-      - name: dotnet test
-        run: dotnet test /tmp/ci-output/src/backend/CiTest.slnx -c Release --nologo
+      # Explicit step so a slow or failed download surfaces here instead of as ASPIRE009
+      # (120s cap) mid-build.
+      - name: Provision Aspire CLI bundle
+        working-directory: ${{ env.APP_DIR }}
+        run: dotnet dnx --yes "aspire.cli@${{ steps.aspire.outputs.version }}" -- setup
+
+      - name: Restore
+        working-directory: ${{ env.APP_DIR }}
+        run: dotnet restore src/backend/CiTest.slnx
+
+      - name: Build
+        working-directory: ${{ env.APP_DIR }}
+        run: dotnet build src/backend/CiTest.slnx --no-restore -c Release
+
+      - name: Test
+        working-directory: ${{ env.APP_DIR }}
+        run: dotnet test src/backend/CiTest.slnx --no-build -c Release
+
+  frontend-matrix:
+    name: 'Frontend: ${{ matrix.name }}'
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: preset minimal + frontend
+            preset: minimal
+          - name: preset standard + frontend
+            preset: standard
+          - name: preset full + frontend
+            preset: full
+          - name: auth only
+            features: core,auth
+          - name: jobs (no auth)
+            features: core,jobs
+          - name: audit (no admin)
+            features: core,auth,audit
+          - name: oauth (discord only)
+            features: core,auth,oauth
+            options: oauth:discord
+          - name: file storage + avatars
+            features: core,auth,avatars
+    env:
+      APP_DIR: ${{ github.workspace }}/../ci-app
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            templates/src/frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build core
+        run: pnpm --filter @netrock/core build
+
+      # Outside the workspace, so the generated frontend installs from its own lockfile
+      - name: Generate project
+        run: |
+          set -euo pipefail
+          features="${{ matrix.features }}"
+          args=(--name CiTest --output "$APP_DIR" --port 14100 --features "${features:+$features,}frontend")
+          if [ -n "${{ matrix.preset }}" ]; then args+=(--preset "${{ matrix.preset }}"); fi
+          if [ -n "${{ matrix.options }}" ]; then args+=(--options "${{ matrix.options }}"); fi
+          pnpm tsx scripts/generate-ci.ts "${args[@]}"
+
+      - name: Install dependencies
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Load test environment
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: cp .env.test .env
+
+      - name: Lint
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: pnpm run lint
+
+      - name: Type check
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: pnpm run check
+
+      - name: Test
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: pnpm test
+
+      - name: Build
+        working-directory: ${{ env.APP_DIR }}/src/frontend
+        run: pnpm run build

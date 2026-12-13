@@ -125,13 +125,23 @@ public class AuthControllerTests : IClassFixture<CustomWebApplicationFactory>, I
             .Returns(true);
         // @end
         _factory.AuthenticationService.Register(Arg.Any<RegisterInput>(), Arg.Any<CancellationToken>())
+        // @feature admin
+            .Returns(Result<Guid>.Failure(ErrorMessages.Admin.EmailAlreadyRegistered));
+        // @end
+        // @feature !admin
             .Returns(Result<Guid>.Failure(ErrorMessages.Auth.RegistrationInvalid));
+        // @end
 
         var response = await _client.SendAsync(
             Post("/api/auth/register", JsonContent.Create(new { Email = "dup@example.com", Password = "Password1!", CaptchaToken = "valid-token" })));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // @feature admin
+        await ProblemDetailsAssert.MatchesAsync(response, 400, ErrorMessages.Admin.EmailAlreadyRegistered);
+        // @end
+        // @feature !admin
         await ProblemDetailsAssert.MatchesAsync(response, 400, ErrorMessages.Auth.RegistrationInvalid);
+        // @end
     }
 
     // @feature captcha

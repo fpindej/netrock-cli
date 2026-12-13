@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -12,13 +13,14 @@ using MyProject.Application.Features.Audit;
 using MyProject.Application.Features.Avatar;
 // @end
 using MyProject.Application.Features.Authentication.Dtos;
-// @feature file-storage
+// @feature avatars
 using MyProject.Application.Features.FileStorage;
 using MyProject.Application.Features.FileStorage.Dtos;
 // @end
 using MyProject.Application.Identity;
 using MyProject.Application.Identity.Constants;
 using MyProject.Application.Identity.Dtos;
+using MyProject.Application.Tenancy;
 using MyProject.Infrastructure.Features.Authentication.Models;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Shared;
@@ -30,7 +32,6 @@ namespace MyProject.Infrastructure.Identity.Services;
 /// </summary>
 internal sealed class UserService(
     UserManager<ApplicationUser> userManager,
-    RoleManager<ApplicationRole> roleManager,
     IUserContext userContext,
     HybridCache hybridCache,
     MyProjectDbContext dbContext,
@@ -38,12 +39,13 @@ internal sealed class UserService(
     // @feature audit
     IAuditService auditService,
     // @end
-    // @feature file-storage
-    IFileStorageService fileStorageService,
-    // @end
     // @feature avatars
+    IFileStorageService fileStorageService,
     IImageProcessingService imageProcessingService,
     // @end
+    IRoleAuthorityResolver roleAuthorityResolver,
+    ITenantContext tenantContext,
+    IPlatformOperatorGuard platformOperatorGuard,
     ILogger<UserService> logger) : IUserService
 {
     private static readonly HybridCacheEntryOptions UserCacheOptions = new()
@@ -74,8 +76,7 @@ internal sealed class UserService(
                     return null;
                 }
 
-                var roles = await userManager.GetRolesAsync(user);
-                var permissions = await GetPermissionsForRolesAsync(roles);
+                var authority = await roleAuthorityResolver.ResolveAsync(user.Id, tenantContext.Current, ct);
                 var logins = await userManager.GetLoginsAsync(user);
                 var hasPassword = await userManager.HasPasswordAsync(user);
 
@@ -87,8 +88,8 @@ internal sealed class UserService(
                     PhoneNumber: user.PhoneNumber,
                     Bio: user.Bio,
                     HasAvatar: user.HasAvatar,
-                    Roles: roles,
-                    Permissions: permissions,
+                    Roles: authority.RoleNames,
+                    Permissions: ToPublicPermissions(authority.Permissions),
                     IsEmailConfirmed: user.EmailConfirmed,
                     IsTwoFactorEnabled: user.TwoFactorEnabled,
                     LinkedProviders: logins.Select(l => l.LoginProvider).ToList(),
@@ -100,17 +101,6 @@ internal sealed class UserService(
         return output is not null
             ? Result<UserOutput>.Success(output)
             : Result<UserOutput>.Failure(ErrorMessages.User.NotFound);
-    }
-
-    /// <inheritdoc />
-    public async Task<IList<string>> GetUserRolesAsync(Guid userId)
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-        {
-            return new List<string>();
-        }
-        return await userManager.GetRolesAsync(user);
     }
 
     /// <inheritdoc />
@@ -155,8 +145,7 @@ internal sealed class UserService(
         var cacheKey = CacheKeys.User(userId.Value);
         await hybridCache.RemoveAsync(cacheKey, cancellationToken);
 
-        var roles = await userManager.GetRolesAsync(user);
-        var permissions = await GetPermissionsForRolesAsync(roles);
+        var authority = await roleAuthorityResolver.ResolveAsync(user.Id, tenantContext.Current, cancellationToken);
         var logins = await userManager.GetLoginsAsync(user);
         var hasPassword = await userManager.HasPasswordAsync(user);
 
@@ -168,8 +157,8 @@ internal sealed class UserService(
             PhoneNumber: user.PhoneNumber,
             Bio: user.Bio,
             HasAvatar: user.HasAvatar,
-            Roles: roles,
-            Permissions: permissions,
+            Roles: authority.RoleNames,
+            Permissions: ToPublicPermissions(authority.Permissions),
             IsEmailConfirmed: user.EmailConfirmed,
             IsTwoFactorEnabled: user.TwoFactorEnabled,
             LinkedProviders: logins.Select(l => l.LoginProvider).ToList(),
@@ -316,19 +305,93 @@ internal sealed class UserService(
             return Result.Failure(ErrorMessages.User.DeleteInvalidPassword);
         }
 
-        var lastSuperuserResult = await EnforceLastSuperuserProtectionForDeletionAsync(user, cancellationToken);
-        if (!lastSuperuserResult.IsSuccess)
+        // @feature avatars
+        // Captured before the mutation: the entity is detached after a committed delete.
+        var hadAvatar = user.HasAvatar;
+
+        // @end
+        // Lockout invariant: self-deletion may not leave zero platform operators. The capture
+        // is taken inside the transaction but before the mutation, so the re-check still
+        // fires after the user's role assignments are gone.
+        //
+        // Capture, mutation and re-check share one transaction so two concurrent
+        // self-deletions of the last two platform operators cannot jointly leave zero
+        // holders, and a user who becomes an operator concurrently cannot slip past a stale
+        // capture. Serializable is required: at READ COMMITTED a reader neither blocks on nor
+        // sees a concurrent uncommitted delete of a different row, so both re-checks could
+        // still pass. Under serializable isolation Postgres aborts one transaction with a
+        // serialization failure, which Npgsql marks transient; the retrying execution
+        // strategy re-runs the delegate and the fresh capture then fails with the stable
+        // error code. The InMemory test provider is not relational and ignores
+        // transactions, hence the provider guard.
+        var deletionResult = Result.Success();
+        var isRetry = false;
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            return lastSuperuserResult;
+            if (isRetry)
+            {
+                // A failed attempt leaves the change tracker dirty (Identity rotated the
+                // tracked user's ConcurrencyStamp and staged row changes that were rolled
+                // back), so retry from a clean tracker and a freshly loaded user.
+                dbContext.ChangeTracker.Clear();
+                var reloaded = await userManager.FindByIdAsync(userId.Value.ToString());
+                if (reloaded is null)
+                {
+                    deletionResult = Result.Failure(ErrorMessages.User.NotFound);
+                    return;
+                }
+
+                user = reloaded;
+            }
+
+            isRetry = true;
+
+            await using var transaction = dbContext.Database.IsRelational()
+                ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            var operatorCapture = await platformOperatorGuard.CaptureForUserDeletionAsync(userId.Value,
+                ErrorMessages.User.LastPlatformOperatorCannotDelete, cancellationToken);
+            if (operatorCapture.IsFailure)
+            {
+                deletionResult = operatorCapture;
+                return;
+            }
+
+            var result = await userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+            {
+                logger.LogWarning("DeleteAsync failed for user '{UserId}': {Errors}",
+                    userId.Value, string.Join(", ", result.Errors.Select(e => e.Code)));
+                deletionResult = Result.Failure(ErrorMessages.User.DeleteFailed);
+                return;
+            }
+
+            deletionResult = await platformOperatorGuard.RecheckAsync(operatorCapture.Value, cancellationToken);
+            if (deletionResult.IsFailure)
+            {
+                return;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        });
+
+        if (deletionResult.IsFailure)
+        {
+            return deletionResult;
         }
 
+        // Side effects run only after a committed delete: on rollback the surviving user
+        // must keep sessions and avatar, and no audit record may claim a deletion that
+        // never happened.
         // @feature audit
         await auditService.LogAsync(AuditActions.AccountDeletion, userId: userId.Value, ct: cancellationToken);
-        // @end
 
+        // @end
         // @feature avatars
-        // Clean up avatar from storage if present (best-effort - don't block account deletion)
-        if (user.HasAvatar)
+        // Clean up avatar from storage if present (best-effort, never blocks the response)
+        if (hadAvatar)
         {
             var avatarDeleteResult = await fileStorageService.DeleteAsync($"avatars/{userId.Value}.webp", cancellationToken);
             if (!avatarDeleteResult.IsSuccess)
@@ -337,55 +400,18 @@ internal sealed class UserService(
                     userId.Value, avatarDeleteResult.Error);
             }
         }
-        // @end
 
-        await RevokeUserTokens(user, userId.Value, cancellationToken);
-        await DeleteUser(user);
+        // @end
+        // Refresh tokens cascade-delete with the user row, and stamp validation fails
+        // closed for a missing user, so evicting the cached security stamp is all that is
+        // needed to kill in-flight access tokens. Rotating the stamp via UserManager would
+        // issue an update against the deleted row and poison the change tracker.
+        await hybridCache.RemoveAsync(CacheKeys.SecurityStamp(userId.Value), cancellationToken);
+
         ClearAuthCookies();
         await InvalidateUserCache(userId.Value);
 
         return Result.Success();
-    }
-
-    /// <summary>
-    /// Prevents self-deletion if the user is the last Superuser.
-    /// </summary>
-    private async Task<Result> EnforceLastSuperuserProtectionForDeletionAsync(
-        ApplicationUser user, CancellationToken cancellationToken)
-    {
-        var userRoles = await userManager.GetRolesAsync(user);
-
-        foreach (var role in userRoles.Where(r => r is AppRoles.Superuser))
-        {
-            var roleEntity = await roleManager.FindByNameAsync(role);
-            if (roleEntity is null) continue;
-
-            var usersInRoleCount = await dbContext.UserRoles
-                .CountAsync(ur => ur.RoleId == roleEntity.Id, cancellationToken);
-
-            if (usersInRoleCount <= 1)
-            {
-                return Result.Failure(ErrorMessages.User.LastSuperuserCannotDelete);
-            }
-        }
-
-        return Result.Success();
-    }
-
-    private async Task RevokeUserTokens(ApplicationUser user, Guid userId, CancellationToken cancellationToken)
-    {
-        var tokens = await dbContext.RefreshTokens
-            .Where(rt => rt.UserId == userId && !rt.IsInvalidated)
-            .ToListAsync(cancellationToken);
-
-        foreach (var token in tokens)
-        {
-            token.IsInvalidated = true;
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await userManager.UpdateSecurityStampAsync(user);
-        await hybridCache.RemoveAsync(CacheKeys.SecurityStamp(userId), cancellationToken);
     }
 
     private void ClearAuthCookies()
@@ -400,44 +426,15 @@ internal sealed class UserService(
         await hybridCache.RemoveAsync(cacheKey);
     }
 
-    private async Task DeleteUser(ApplicationUser user)
-    {
-        var result = await userManager.DeleteAsync(user);
-
-        if (!result.Succeeded)
-        {
-            logger.LogWarning("DeleteAsync failed for user '{UserId}': {Errors}",
-                user.Id, string.Join(", ", result.Errors.Select(e => e.Description)));
-            throw new InvalidOperationException(ErrorMessages.User.DeleteFailed.Message);
-        }
-    }
-
     /// <summary>
-    /// Collects deduplicated permission values for the given roles in a single query.
-    /// Superuser receives all permissions implicitly.
+    /// Converts an effective permission set into the list exposed to API consumers. A set
+    /// holding the wildcard expands to the full permission catalogue so consumers can keep
+    /// doing exact membership checks; the wildcard itself is never exposed.
     /// </summary>
-    private async Task<IReadOnlyList<string>> GetPermissionsForRolesAsync(IList<string> roleNames)
-    {
-        if (roleNames.Contains(AppRoles.Superuser))
-        {
-            return AppPermissions.All;
-        }
-
-        var normalizedNames = roleNames
-            .Select(r => r.ToUpperInvariant())
-            .ToList();
-
-        return await dbContext.RoleClaims
-            .Join(dbContext.Roles,
-                rc => rc.RoleId,
-                r => r.Id,
-                (rc, r) => new { r.NormalizedName, rc.ClaimType, rc.ClaimValue })
-            .Where(x => normalizedNames.Contains(x.NormalizedName!)
-                        && x.ClaimType == AppPermissions.ClaimType)
-            .Select(x => x.ClaimValue!)
-            .Distinct()
-            .ToListAsync();
-    }
+    private static IReadOnlyList<string> ToPublicPermissions(IReadOnlySet<string> permissions) =>
+        permissions.Contains(AppPermissions.Wildcard)
+            ? AppPermissions.All
+            : permissions.ToList();
 
     /// <summary>
     /// Checks whether any existing user already has the given normalized phone number.

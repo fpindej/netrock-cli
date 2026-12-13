@@ -1,56 +1,93 @@
 ---
-description: Reviews a pull request for production-readiness. Use when reviewing PRs, checking code changes before merge, or when asked to evaluate a PR.
-context: fork
-agent: Explore
-allowed-tools: Read, Glob, Grep, Bash
+description: Convention-aware production-readiness review of a pull request - dispatches the project's reviewer agents in parallel by changed paths, runs the cross-cutting and FILEMAP checks itself, and returns one verdict. Use when asked to review or evaluate a PR or a branch before merge.
 argument-hint: "[PR number or URL]"
 ---
 
-Reviews a pull request for production-readiness before merge.
-
-Argument: PR number or URL. If omitted, reviews the current branch's open PR.
+Runs in the main session, not `context: fork`: a forked Explore agent could not spawn the reviewer agents (2026-08-23). Research only, never modify files. For a generic pass without project reviewers use the built-in `/code-review`.
 
 **Current branch:** !`git branch --show-current`
 **Open PR for this branch:** !`gh pr view --json number,title,url --jq '"#\(.number) \(.title) - \(.url)"' 2>/dev/null || echo "(no open PR)"`
 
-## References
-
-- [Conventions quick reference](references/conventions-summary.md) - condensed rules for fast lookup during review
-
 ## Steps
 
-1. Resolve the PR: `gh pr view {number} --json number,title,headRefName,body`
-2. Get the full diff: `gh pr diff {number}`
-3. Read every changed file in full (not just the diff) to understand surrounding context
-4. Read the [conventions quick reference](references/conventions-summary.md) for project rules
+1. Resolve the PR (argument, else the current branch's): `gh pr view {n} --json number,title,body,baseRefName,headRefName,files`.
+2. Write the diff to the scratchpad: `gh pr diff {n} > <scratchpad>/pr-{n}.diff`.
+3. Pick the review tree. If the PR head is the checked-out branch, use the current tree. Otherwise create a disposable worktree: `git fetch origin pull/{n}/head && git worktree add <scratchpad>/pr-{n} FETCH_HEAD`. Remove it at the end with `git worktree remove --force`.
+4. Dispatch the reviewers in one message, scoped by the changed paths:
 
-## Review Checklist
+   | Reviewer | When |
+   |---|---|
+   | `backend-reviewer` | `src/backend/**` |
+<!-- @feature frontend -->
+   | `frontend-reviewer` | `src/frontend/**` |
+   | `ux-designer` | `src/frontend/src/routes/**`, `src/frontend/src/lib/components/**` (UI-visible changes) |
+<!-- @end -->
+   | `devops-reviewer` | `**/Dockerfile*`, `.github/**`, `src/backend/*.AppHost/**`, `src/backend/Directory.*.props`, `init.sh`, `init.ps1`, `.config/dotnet-tools.json`, `global.json` |
+<!-- @feature auth -->
+   | `security-reviewer` | every PR |
+<!-- @end -->
 
-- **Correctness**: Does the code do what the PR description says? Edge cases handled?
-- **Type safety**: TypeScript types align, no `any`, no unsafe casts
-- **Security**: No information leakage, no auth bypasses, inputs validated
-- **i18n**: If i18n keys added - present in all locale directories, translations correct
-- **Conventions**: Matches project patterns (Props, logical CSS, Result pattern, etc.)
-- **Completeness**: Are new flags/props consumed where needed? No dead code introduced?
-- **Tests**: If behavior changed, are tests added or updated?
-- **No em dashes**: Flag any em dash (unicode U+2014) usage - it's an AI tell and a project rule violation. Use a regular dash or rewrite.
-- **No emojis**: Flag any emoji usage in code, UI text, or comments - project rule violation.
-- **Dockerfile**: If a new `.csproj` project was added that WebApi references, verify it has a COPY line in the Dockerfile restore layer.
-- **Production-grade**: This is production code. Every pattern, fix, and decision must be production-quality.
+<!-- @feature frontend -->
+<!-- @feature auth -->
+   Each prompt carries the PR number and intent, the diff path, the review tree path, and that reviewer's slice of the changed files. Do not restate conventions. If the review tree is not the session's root, tell the reviewer to read `<tree>/CLAUDE.md` and the matching `<tree>/.claude/rules/{backend,frontend,infra}.md` first, because path-scoped rules only auto-load for the session's own tree. Mention that `api/auth/*` and `api/users` are unversioned on purpose, so it is not reported.
+<!-- @end -->
+<!-- @feature !auth -->
+   Each prompt carries the PR number and intent, the diff path, the review tree path, and that reviewer's slice of the changed files. Do not restate conventions. If the review tree is not the session's root, tell the reviewer to read `<tree>/CLAUDE.md` and the matching `<tree>/.claude/rules/{backend,frontend,infra}.md` first, because path-scoped rules only auto-load for the session's own tree.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !frontend -->
+<!-- @feature auth -->
+   Each prompt carries the PR number and intent, the diff path, the review tree path, and that reviewer's slice of the changed files. Do not restate conventions. If the review tree is not the session's root, tell the reviewer to read `<tree>/CLAUDE.md` and the matching `<tree>/.claude/rules/{backend,infra}.md` first, because path-scoped rules only auto-load for the session's own tree. Mention that `api/auth/*` and `api/users` are unversioned on purpose, so it is not reported.
+<!-- @end -->
+<!-- @feature !auth -->
+   Each prompt carries the PR number and intent, the diff path, the review tree path, and that reviewer's slice of the changed files. Do not restate conventions. If the review tree is not the session's root, tell the reviewer to read `<tree>/CLAUDE.md` and the matching `<tree>/.claude/rules/{backend,infra}.md` first, because path-scoped rules only auto-load for the session's own tree.
+<!-- @end -->
+<!-- @end -->
+5. While they run, do the checks below yourself.
 
-## Output Format
+## Orchestrator checks
 
-Report findings as:
+- **Intent**: the code does what the PR body says, and the body follows `/create-pr` (Heads-up lists contract changes and migrations).
+<!-- @feature frontend -->
+- **FILEMAP**: for each changed file that has a row in `FILEMAP.md` (Backend, Frontend and Cross-Stack Changes tables), confirm the listed consumers changed too. Use only FILEMAP entries; do not invent dependencies. Report each as `[OK]` or `[MISSING] <consumer>: <what it needs>`.
+<!-- @end -->
+<!-- @feature !frontend -->
+- **FILEMAP**: for each changed file that has a row in `FILEMAP.md` (Backend and Cross-Stack Changes tables), confirm the listed consumers changed too. Use only FILEMAP entries; do not invent dependencies. Report each as `[OK]` or `[MISSING] <consumer>: <what it needs>`.
+<!-- @end -->
+<!-- @feature frontend -->
+<!-- @feature audit -->
+<!-- @feature auth -->
+- **Cross-stack**: a DTO or endpoint change comes with a regenerated `src/frontend/src/lib/api/v1.d.ts` and updated consumers. `AuditActions.cs` / `AppPermissions.cs` changes come with their frontend counterparts.
+<!-- @end -->
+<!-- @feature !auth -->
+- **Cross-stack**: a DTO or endpoint change comes with a regenerated `src/frontend/src/lib/api/v1.d.ts` and updated consumers. `AuditActions.cs` changes come with their frontend counterparts.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !audit -->
+<!-- @feature auth -->
+- **Cross-stack**: a DTO or endpoint change comes with a regenerated `src/frontend/src/lib/api/v1.d.ts` and updated consumers. `AppPermissions.cs` changes come with their frontend counterparts.
+<!-- @end -->
+<!-- @feature !auth -->
+- **Cross-stack**: a DTO or endpoint change comes with a regenerated `src/frontend/src/lib/api/v1.d.ts` and updated consumers.
+<!-- @end -->
+<!-- @end -->
+- **i18n**: new keys exist in every locale directory.
+<!-- @end -->
+- **Dockerfile**: a new `.csproj` referenced by WebApi has a COPY line in the WebApi Dockerfile restore layer.
+- **Completeness**: new flags and props are consumed, no dead code, behaviour changes come with tests.
+- **Text**: no em dashes (U+2014) anywhere in the diff.
 
-- **PASS** - what looks good (brief, no padding)
-- **FAIL** - issues that MUST be fixed before merge (with file path and line)
-- **WARN** - suggestions, not blockers
+## Verdict
 
-End with a verdict: `APPROVE`, `REQUEST CHANGES` (has FAIL items), or `APPROVE WITH SUGGESTIONS` (only WARN items).
+Merge the reviewer reports and your checks into one report, each finding attributed to its reviewer, with file and line:
 
-## Rules
+- **PASS**: what is solid, briefly.
+<!-- @feature auth -->
+- **FAIL**: must fix before merge. Includes security CRITICAL/HIGH, devops BLOCKER and `[MISSING]` FILEMAP consumers.
+<!-- @end -->
+<!-- @feature !auth -->
+- **FAIL**: must fix before merge. Includes devops BLOCKER and `[MISSING]` FILEMAP consumers.
+<!-- @end -->
+- **WARN**: suggestions, not blockers.
 
-- Research only - do NOT modify any files
-- Read actual source files, not just the diff - context matters
-- Be thorough but not pedantic - flag real issues, not style nitpicks already handled by linters
-- If the PR touches both frontend and backend, check cross-stack consistency (types, API contract)
+Final verdict: `REQUEST CHANGES` if anything is in FAIL, `APPROVE WITH SUGGESTIONS` if only WARN, otherwise `APPROVE`. Read the source around a finding before keeping it; drop style nits that linters already cover.

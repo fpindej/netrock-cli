@@ -1,3 +1,4 @@
+// @feature auth
 using JetBrains.Annotations;
 
 namespace MyProject.WebApi.Features.Admin.Dtos.Jobs;
@@ -47,3 +48,4 @@ public class RecurringJobDetailResponse
     /// </summary>
     public IReadOnlyList<JobExecutionResponse> ExecutionHistory { [UsedImplicitly] get; [UsedImplicitly] init; } = [];
 }
+// @end

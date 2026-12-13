@@ -1,126 +1,124 @@
 # MyProject
 
-Generated with [netrock](https://netrock.dev) - a .NET API project generator.
+<!-- Describe MyProject in one or two sentences. -->
 
-## Prerequisites
+<!-- @feature frontend -->
+A .NET 10 API (Clean Architecture) with a SvelteKit (Svelte 5) frontend, created from the NETrock template.
+<!-- @end -->
+<!-- @feature !frontend -->
+A .NET 10 API (Clean Architecture), created from the NETrock template.
+<!-- @end -->
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Docker](https://docs.docker.com/get-docker/) (required for Aspire orchestration)
+## Quick Start
 
-## Quick start
+### Prerequisites
 
-Run the setup script to configure ports, initialize git, and verify your environment:
+- Docker, running
+- .NET 10 SDK (the exact version is pinned in `global.json`)
+<!-- @feature frontend -->
+- Node.js 24 or later, with pnpm enabled through `corepack enable`
+<!-- @end -->
+- Git
 
-```bash
-# macOS / Linux
-chmod +x setup.sh && ./setup.sh
-
-# Windows (PowerShell)
-.\setup.ps1
-```
-
-The setup script will:
-- Check prerequisites (.NET SDK, Docker)
-- Let you choose a base port for the service stack
-- Optionally initialize a git repository with an initial commit
-- Build the solution and run tests
-
-### Manual start
-
-If you prefer to skip the setup script:
+### Run
 
 ```bash
 dotnet run --project src/backend/MyProject.AppHost
 ```
 
-The Aspire dashboard opens automatically. From there you can access the API, pgAdmin, Mailpit, and MinIO console.
+<!-- @feature file-storage -->
+<!-- @feature email -->
+<!-- @feature frontend -->
+Aspire starts PostgreSQL, RustFS and MailPit as containers, then the API and the frontend dev server. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @feature !frontend -->
+Aspire starts PostgreSQL, RustFS and MailPit as containers, then the API. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !email -->
+<!-- @feature frontend -->
+Aspire starts PostgreSQL and RustFS as containers, then the API and the frontend dev server. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @feature !frontend -->
+Aspire starts PostgreSQL and RustFS as containers, then the API. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !file-storage -->
+<!-- @feature email -->
+<!-- @feature frontend -->
+Aspire starts PostgreSQL and MailPit as containers, then the API and the frontend dev server. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @feature !frontend -->
+Aspire starts PostgreSQL and MailPit as containers, then the API. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !email -->
+<!-- @feature frontend -->
+Aspire starts PostgreSQL as a container, then the API and the frontend dev server. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @feature !frontend -->
+Aspire starts PostgreSQL as a container, then the API. The dashboard sign-in link appears in the console.
+<!-- @end -->
+<!-- @end -->
+<!-- @end -->
 
-## Run tests
+| Service | URL |
+|---|---|
+<!-- @feature frontend -->
+| Frontend | http://localhost:{INIT_FRONTEND_PORT} |
+<!-- @end -->
+| API reference (Scalar) | http://localhost:{INIT_API_PORT}/scalar |
+| Aspire dashboard | https://localhost:{INIT_DASHBOARD_PORT} |
 
-```bash
-dotnet test src/backend/MyProject.slnx
-```
+<!-- @feature file-storage -->
+<!-- @feature email -->
+pgAdmin, RustFS and MailPit use the ports right after the API port and are linked from the dashboard. The full port table is in [docs/development.md](docs/development.md#services-and-ports).
+<!-- @end -->
+<!-- @feature !email -->
+pgAdmin and RustFS use the ports right after the API port and are linked from the dashboard. The full port table is in [docs/development.md](docs/development.md#services-and-ports).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !file-storage -->
+<!-- @feature email -->
+pgAdmin and MailPit use the ports right after the API port and are linked from the dashboard. The full port table is in [docs/development.md](docs/development.md#services-and-ports).
+<!-- @end -->
+<!-- @feature !email -->
+pgAdmin uses the port right after the API port and is linked from the dashboard. The full port table is in [docs/development.md](docs/development.md#services-and-ports).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature auth -->
 
-## What's included
+### Development login
 
-// @feature auth
-- **Authentication** - JWT + refresh tokens, registration, login, email verification, password reset
-// @end
-// @feature 2fa
-- **Two-factor auth** - TOTP-based 2FA with recovery codes
-// @end
-// @feature oauth
-- **OAuth** - External login with Google, GitHub, Microsoft, and more
-// @end
-// @feature captcha
-- **Captcha** - Cloudflare Turnstile on registration and password reset
-// @end
-// @feature jobs
-- **Background jobs** - Hangfire scheduling with PostgreSQL storage
-// @end
-// @feature file-storage
-- **File storage** - S3/MinIO abstraction
-// @end
-// @feature avatars
-- **Avatars** - User avatar uploads with image processing
-// @end
-// @feature audit
-- **Audit trail** - Security event logging
-// @end
-// @feature admin
-- **Admin panel** - User and role management
-// @end
-- **Aspire** - .NET Aspire for local dev orchestration with OpenTelemetry
+A superuser is seeded for local development from `src/backend/MyProject.WebApi/appsettings.Development.json` (`Seed:Users`). It exists only for local development: never reuse these credentials anywhere else. See [docs/before-you-ship.md](docs/before-you-ship.md).
+<!-- @end -->
 
-## Project structure
+## Documentation
 
-```
-src/backend/
-  MyProject.Domain/           Domain entities
-  MyProject.Shared/           Cross-cutting: Result, errors, helpers
-  MyProject.Application/      Use cases, interfaces, DTOs
-  MyProject.Infrastructure/   EF Core, services, external integrations
-  MyProject.WebApi/           Controllers, middleware, configuration
-  MyProject.ServiceDefaults/  OpenTelemetry, health checks, resilience
-  MyProject.AppHost/          Aspire orchestration (local dev)
-  tests/                      Architecture, unit, and integration tests
-```
+| Document | Covers |
+|---|---|
+| [docs/development.md](docs/development.md) | Daily workflow, debugging, tests |
+| [docs/architecture.md](docs/architecture.md) | Layers, dependencies, request flow |
+<!-- @feature frontend -->
+| [docs/features.md](docs/features.md) | What the backend and frontend provide |
+<!-- @end -->
+<!-- @feature !frontend -->
+| [docs/features.md](docs/features.md) | What the backend provides |
+<!-- @end -->
+<!-- @feature auth -->
+| [docs/security.md](docs/security.md) | Authentication, authorization, PII handling |
+<!-- @end -->
+<!-- @feature !auth -->
+| [docs/security.md](docs/security.md) | Security headers, CORS, rate limits, input validation |
+<!-- @end -->
+| [docs/before-you-ship.md](docs/before-you-ship.md) | Checklist before any deployment |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Common problems and fixes |
+<!-- @feature claude -->
+| [CLAUDE.md](CLAUDE.md) | Conventions (also used by Claude Code) |
+| [FILEMAP.md](FILEMAP.md) | Which files to update together |
+<!-- @end -->
 
-## Configuration
+## License
 
-Key settings are in `src/backend/MyProject.WebApi/appsettings.json`. Development overrides are in `appsettings.Development.json`.
-
-### Port allocation
-
-Ports are configured in `src/backend/MyProject.AppHost/appsettings.json`. The setup script can change these for you. All infrastructure ports (pgAdmin, PostgreSQL, MinIO, Mailpit) are derived from the base port automatically.
-
-// @feature auth
-### Seed users
-
-Development seed users are configured in `appsettings.Development.json`:
-
-```json
-{
-  "Seed": {
-    "Users": [
-      { "Email": "admin@example.com", "Password": "YourPassword123!", "Role": "Superuser" }
-    ]
-  }
-}
-```
-
-// @end
-## Adding migrations
-
-The project ships without EF Core migrations. On first run in development, the database schema is created automatically. When you're ready to manage schema changes:
-
-```bash
-cd src/backend
-dotnet ef migrations add Initial --project MyProject.Infrastructure --startup-project MyProject.WebApi
-```
-
-## Learn more
-
-- [netrock](https://github.com/fpindej/netrock) - The original template this was generated from
-- [netrock-cli](https://github.com/fpindej/netrock-cli) - The generator source code
-- [Discord](https://discord.gg/5rHquRptSh) - Community and support
+See [LICENSE](LICENSE).

@@ -26,7 +26,7 @@
 	import { toast } from '$lib/components/ui/sonner';
 	import { loginSchema } from '$lib/schemas/auth';
 	import { superForm, defaults } from 'sveltekit-superforms';
-	import { zod4 as zod } from 'sveltekit-superforms/adapters';
+	import { zod } from 'sveltekit-superforms/adapters/zod4';
 
 	interface Props {
 		apiUrl?: string;
@@ -120,8 +120,8 @@
 		await invalidateAll();
 		await goto(resolve(routes.dashboard));
 	}
-
 	// @feature 2fa
+
 	function handleTwoFactorBack() {
 		requiresTwoFactor = false;
 		challengeToken = '';
@@ -147,11 +147,10 @@
 	{#if requiresTwoFactor}
 		<TwoFactorStep {challengeToken} onSuccess={completeLogin} onBack={handleTwoFactorBack} />
 	{:else}
-	<!-- @end -->
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-col items-center gap-2 text-center">
-				<h1 class="text-2xl font-bold">
-					{m.auth_login_title({ name: m.app_name() })}
+				<h1 class="text-2xl font-bold tracking-tight">
+					{m.auth_login_title()}
 				</h1>
 				<p class="text-sm text-balance text-muted-foreground">
 					{m.auth_login_subtitle()}
@@ -225,8 +224,8 @@
 					{/if}
 				</Button>
 			</form>
-
 			<!-- @feature oauth -->
+
 			<OAuthProviderButtons />
 			<!-- @end -->
 
@@ -240,8 +239,101 @@
 				</a>
 			</div>
 		</div>
-	<!-- @feature 2fa -->
 	{/if}
+	<!-- @end -->
+	<!-- @feature !2fa -->
+	<div class="flex flex-col gap-6">
+		<div class="flex flex-col items-center gap-2 text-center">
+			<h1 class="text-2xl font-bold tracking-tight">
+				{m.auth_login_title()}
+			</h1>
+			<p class="text-sm text-balance text-muted-foreground">
+				{m.auth_login_subtitle()}
+			</p>
+		</div>
+
+		<form method="POST" use:enhance class="space-y-6">
+			<Form.Field form={superform} name="email">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>{m.auth_login_email()}</Form.Label>
+						<Input
+							{...props}
+							type="email"
+							autocomplete="email"
+							required
+							bind:value={$formData.email}
+							disabled={$submitting}
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<div class="grid gap-2">
+				<Form.Field form={superform} name="password">
+					<Form.Control>
+						{#snippet children({ props })}
+							<div class="flex items-center justify-between">
+								<Form.Label>{m.auth_login_password()}</Form.Label>
+								<a
+									href={resolve(routes.forgotPassword)}
+									class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
+								>
+									{m.auth_login_forgotPassword()}
+								</a>
+							</div>
+							<Input
+								{...props}
+								type="password"
+								autocomplete="current-password"
+								required
+								bind:value={$formData.password}
+								disabled={$submitting}
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+
+				<div class="flex items-center gap-2">
+					<Checkbox id="rememberMe" bind:checked={$formData.rememberMe} disabled={$submitting} />
+					<Label for="rememberMe" class="text-sm font-normal">
+						{m.auth_login_rememberMe()}
+					</Label>
+				</div>
+			</div>
+
+			<Button
+				type="submit"
+				class="w-full"
+				disabled={!isApiOnline || $submitting || cooldown.active}
+			>
+				{#if cooldown.active}
+					{m.common_waitSeconds({ seconds: cooldown.remaining })}
+				{:else}
+					{#if $submitting}
+						<Loader2 class="me-2 h-4 w-4 animate-spin" />
+					{/if}
+					{isApiOnline ? m.auth_login_submit() : m.auth_login_apiOffline()}
+				{/if}
+			</Button>
+		</form>
+		<!-- @feature oauth -->
+
+		<OAuthProviderButtons />
+		<!-- @end -->
+
+		<div class="text-center text-sm">
+			<span class="text-muted-foreground">{m.auth_login_noAccount()}</span>
+			<a
+				href={resolve(routes.register)}
+				class="ms-1 inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+			>
+				{m.auth_login_signUp()}
+			</a>
+		</div>
+	</div>
 	<!-- @end -->
 </AuthShell>
 <!-- @end -->

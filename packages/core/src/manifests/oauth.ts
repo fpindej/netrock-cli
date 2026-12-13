@@ -293,6 +293,12 @@ export function registerOAuthManifest(): void {
 				path: 'src/backend/tests/MyProject.Component.Tests/Services/ExternalProviders/TwitchAuthProviderTests.cs',
 				templated: false,
 				option: 'twitch'
+			},
+
+			// Tests - OAuth provider config
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/ProviderConfigServiceTests.cs',
+				templated: true
 			}
 		]
 	});

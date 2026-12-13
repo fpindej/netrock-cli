@@ -1,40 +1,44 @@
 /**
  * Generates cryptographically random secrets for project configuration.
- * Uses Web Crypto API for browser compatibility (works in both Node.js and browsers).
+ * Uses the Web Crypto API, so it works in both Node.js and browsers.
  */
 
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
 /**
- * Generates a random base64-encoded string of the specified byte length.
+ * Generates a random string from `A-Za-z0-9`, the same alphabet and length
+ * netrock's init uses. Rejection sampling keeps every character uniform.
  *
- * @param byteLength - Number of random bytes (default: 64 for JWT secret)
- * @returns Base64-encoded random string
+ * @param length - Number of characters (default: 64)
+ * @returns A random alphanumeric string
  */
-export function generateSecret(byteLength: number = 64): string {
-	const bytes = new Uint8Array(byteLength);
-	crypto.getRandomValues(bytes);
-	return uint8ToBase64(bytes);
+export function generateSecret(length: number = 64): string {
+	const limit = 256 - (256 % ALPHABET.length);
+	let result = '';
+	while (result.length < length) {
+		const bytes = new Uint8Array(length * 2);
+		crypto.getRandomValues(bytes);
+		for (const byte of bytes) {
+			if (byte >= limit) continue;
+			result += ALPHABET.charAt(byte % ALPHABET.length);
+			if (result.length === length) break;
+		}
+	}
+	return result;
 }
 
 /**
- * Generates a JWT signing secret (64+ bytes, base64-encoded).
- * Satisfies HMAC SHA-256 minimum key length requirement.
+ * Generates the JWT signing key: 64 alphanumeric characters (381 bits),
+ * above the HMAC SHA-256 minimum key length.
  */
 export function generateJwtSecret(): string {
 	return generateSecret(64);
 }
 
 /**
- * Generates an AES-256-GCM encryption key (32 bytes, base64-encoded).
+ * Generates the OAuth credential encryption key: 64 alphanumeric characters.
+ * The backend derives the AES-256-GCM key from it with HKDF.
  */
 export function generateEncryptionKey(): string {
-	return generateSecret(32);
-}
-
-/** Converts a Uint8Array to a base64 string (browser-compatible). */
-function uint8ToBase64(bytes: Uint8Array): string {
-	let binary = '';
-	for (const byte of bytes) {
-		binary += String.fromCharCode(byte);
-	}
-	return btoa(binary);
+	return generateSecret(64);
 }

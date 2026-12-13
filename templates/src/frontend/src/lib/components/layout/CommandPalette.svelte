@@ -2,66 +2,52 @@
 	import * as Command from '$lib/components/ui/command';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { routes } from '$lib/config';
 	// @feature admin
-	import { adminRoutes, type AdminRoute } from '$lib/config';
-	import { hasPermission } from '$lib/utils';
+	import { adminRoutes, getAdminSections, routes } from '$lib/config';
 	// @end
+	// @feature !admin
+	import { routes } from '$lib/config';
+	// @end
+	// @feature auth
 	import { shortcutsState, ShortcutAction, getShortcutSymbol } from '$lib/state/shortcuts.svelte';
+	// @end
+	// @feature !auth
+	import { shortcutsState } from '$lib/state/shortcuts.svelte';
+	// @end
 	import { toggleTheme } from '$lib/state/theme.svelte';
 	// @feature auth
 	import { logout } from '$lib/auth';
 	// @end
 	import * as m from '$lib/paraglide/messages';
-	import {
-		LayoutDashboard,
-		// @feature auth
-		User,
-		Settings,
-		// @end
-		// @feature admin
-		Users,
-		Shield,
-		// @feature jobs
-		Clock,
-		// @end
-		// @feature oauth
-		KeyRound,
-		// @end
-		// @end
-		Sun,
-		// @feature auth
-		LogOut
-		// @end
-	} from '@lucide/svelte';
-	import type { Component } from 'svelte';
-	import type { IconProps } from '@lucide/svelte';
 	// @feature auth
-	import type { User as UserType } from '$lib/types';
-	// @end
-
-	interface Props {
-		// @feature auth
-		user: UserType | null | undefined;
-		// @end
-	}
-
-	// @feature auth
-	let { user }: Props = $props();
+	import { LayoutDashboard, User, Settings, Sun, LogOut } from '@lucide/svelte';
 	// @end
 	// @feature !auth
-	let {}: Props = $props();
+	import { LayoutDashboard, Sun } from '@lucide/svelte';
+	// @end
+	// @feature admin
+	import { adminPageNav } from './admin-nav';
+	// @end
+	import type { LucideIcon } from '@lucide/svelte';
+	// @feature admin
+	import type { RoleScope, User as UserType } from '$lib/types';
+
+	interface Props {
+		user: UserType | null | undefined;
+	}
+
+	let { user }: Props = $props();
 	// @end
 
 	type CommandItem = {
 		label: () => string;
-		icon: Component<IconProps>;
+		icon: LucideIcon;
 		action: () => void;
 		shortcut?: string;
 	};
-
 	// @feature admin
-	type AdminCommandItem = CommandItem & { permission: AdminRoute['permission'] };
+
+	type CommandSection = { scope: RoleScope; heading: () => string; items: CommandItem[] };
 	// @end
 
 	function close() {
@@ -76,8 +62,8 @@
 				close();
 				goto(resolve(routes.dashboard));
 			}
-		},
 		// @feature auth
+		},
 		{
 			label: m.profile_title,
 			icon: User,
@@ -94,53 +80,15 @@
 				goto(resolve(routes.settings));
 			},
 			shortcut: getShortcutSymbol(ShortcutAction.Settings)
+		// @end
 		}
-		// @end
 	];
-
 	// @feature admin
-	const adminItems: AdminCommandItem[] = [
-		{
-			label: m.nav_adminUsers,
-			icon: Users,
-			action: () => {
-				close();
-				goto(resolve(adminRoutes.users.path));
-			},
-			permission: adminRoutes.users.permission
-		},
-		{
-			label: m.nav_adminRoles,
-			icon: Shield,
-			action: () => {
-				close();
-				goto(resolve(adminRoutes.roles.path));
-			},
-			permission: adminRoutes.roles.permission
-		},
-		// @feature jobs
-		{
-			label: m.nav_adminJobs,
-			icon: Clock,
-			action: () => {
-				close();
-				goto(resolve(adminRoutes.jobs.path));
-			},
-			permission: adminRoutes.jobs.permission
-		},
-		// @end
-		// @feature oauth
-		{
-			label: m.nav_adminOAuthProviders,
-			icon: KeyRound,
-			action: () => {
-				close();
-				goto(resolve(adminRoutes.oauthProviders.path));
-			},
-			permission: adminRoutes.oauthProviders.permission
-		},
-		// @end
-	];
+
+	const sectionHeadings: Record<RoleScope, () => string> = {
+		Tenant: m.commandPalette_admin,
+		Platform: m.commandPalette_platform
+	};
 	// @end
 
 	const actionItems: CommandItem[] = [
@@ -151,8 +99,8 @@
 				toggleTheme();
 				close();
 			}
-		},
 		// @feature auth
+		},
 		{
 			label: m.nav_logout,
 			icon: LogOut,
@@ -161,13 +109,24 @@
 				logout();
 			},
 			shortcut: getShortcutSymbol(ShortcutAction.Logout)
-		}
 		// @end
+		}
 	];
-
 	// @feature admin
-	let visibleAdminItems = $derived(
-		adminItems.filter((item) => hasPermission(user, item.permission))
+
+	let adminSections = $derived(
+		getAdminSections(user).map((section): CommandSection => ({
+			scope: section.scope,
+			heading: sectionHeadings[section.scope],
+			items: section.pages.map((key) => ({
+				label: adminPageNav[key].label,
+				icon: adminPageNav[key].icon,
+				action: () => {
+					close();
+					goto(resolve(adminRoutes[key].path));
+				}
+			}))
+		}))
 	);
 	// @end
 </script>
@@ -178,7 +137,8 @@
 	description={m.commandPalette_placeholder()}
 >
 	<Command.Input placeholder={m.commandPalette_placeholder()} />
-	<Command.List>
+	<!-- From sm up the list grows to fit every group when the viewport has room, so no group starts hidden below the cut -->
+	<Command.List class="sm:max-h-[min(34rem,calc(100dvh-11rem))]">
 		<Command.Empty>{m.commandPalette_noResults()}</Command.Empty>
 
 		<Command.Group heading={m.commandPalette_navigation()}>
@@ -192,18 +152,18 @@
 				</Command.Item>
 			{/each}
 		</Command.Group>
-
 		<!-- @feature admin -->
-		{#if visibleAdminItems.length > 0}
-			<Command.Group heading={m.commandPalette_admin()}>
-				{#each visibleAdminItems as item (item.label())}
+
+		{#each adminSections as section (section.scope)}
+			<Command.Group heading={section.heading()}>
+				{#each section.items as item (item.label())}
 					<Command.Item onSelect={item.action}>
 						<item.icon />
 						<span>{item.label()}</span>
 					</Command.Item>
 				{/each}
 			</Command.Group>
-		{/if}
+		{/each}
 		<!-- @end -->
 
 		<Command.Separator />

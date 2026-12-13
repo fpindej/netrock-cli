@@ -1,3 +1,4 @@
+// @feature auth
 using JetBrains.Annotations;
 
 namespace MyProject.WebApi.Features.Admin.Dtos.Jobs;
@@ -42,3 +43,4 @@ public class RecurringJobResponse
     /// </summary>
     public DateTimeOffset? CreatedAt { [UsedImplicitly] get; [UsedImplicitly] init; }
 }
+// @end

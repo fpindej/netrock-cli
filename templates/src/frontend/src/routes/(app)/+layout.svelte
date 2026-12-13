@@ -22,10 +22,10 @@
 	});
 </script>
 
-<!-- @feature auth -->
+<!-- @feature admin -->
 <CommandPalette user={data.user} />
 <!-- @end -->
-<!-- @feature !auth -->
+<!-- @feature !admin -->
 <CommandPalette />
 <!-- @end -->
 
@@ -45,7 +45,7 @@
 		<!-- @end -->
 		<ContentHeader />
 		<!-- @feature auth -->
-		{#if data.user && !data.user.emailConfirmed}
+		{#if !data.user.emailConfirmed}
 			<EmailVerificationBanner />
 		{/if}
 		<!-- @end -->

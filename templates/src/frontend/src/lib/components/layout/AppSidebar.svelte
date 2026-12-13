@@ -2,28 +2,13 @@
 	import * as Sidebar from '$lib/components/ui/sidebar';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { routes } from '$lib/config';
 	// @feature admin
-	import { adminRoutes, type AdminRoute } from '$lib/config';
-	import { hasPermission } from '$lib/utils';
+	import { adminRoutes, getAdminSections, routes } from '$lib/config';
 	// @end
-	import {
-		LayoutDashboard,
-		// @feature admin
-		Users,
-		Shield,
-		// @feature jobs
-		Clock,
-		// @end
-		// @feature oauth
-		KeyRound,
-		// @end
-		// @end
-		Package2,
-		CircleHelp,
-		Search,
-		type IconProps
-	} from '@lucide/svelte';
+	// @feature !admin
+	import { routes } from '$lib/config';
+	// @end
+	import { LayoutDashboard, Package2, CircleHelp, Search, type LucideIcon } from '@lucide/svelte';
 	import * as m from '$lib/paraglide/messages';
 	// @feature auth
 	import { ThemeToggle, LanguageSelector, UserNav } from '$lib/components/layout';
@@ -31,31 +16,31 @@
 	// @feature !auth
 	import { ThemeToggle, LanguageSelector } from '$lib/components/layout';
 	// @end
+	// @feature admin
+	import { adminPageNav } from './admin-nav';
+	// @end
 	import { shortcutsState, ShortcutAction, getShortcutSymbol } from '$lib/state/shortcuts.svelte';
-	import type { Component } from 'svelte';
+	// @feature admin
+	import type { RoleScope, User } from '$lib/types';
+	// @end
 	// @feature auth
+	// @feature !admin
 	import type { User } from '$lib/types';
 	// @end
 
 	interface Props {
-		// @feature auth
 		user: User | null | undefined;
-		// @end
 	}
 
-	// @feature auth
 	let { user }: Props = $props();
-	// @end
-	// @feature !auth
-	let {}: Props = $props();
 	// @end
 
 	const sidebar = Sidebar.useSidebar();
 	let collapsed = $derived(sidebar.state === 'collapsed');
 
-	type NavItem = { title: () => string; href: string; icon: Component<IconProps> };
+	type NavItem = { title: () => string; href: string; icon: LucideIcon };
 	// @feature admin
-	type AdminNavItem = NavItem & { permission: AdminRoute['permission'] };
+	type NavSection = { scope: RoleScope; label: () => string; items: NavItem[] };
 	// @end
 
 	const items: NavItem[] = [
@@ -65,41 +50,23 @@
 			icon: LayoutDashboard
 		}
 	];
-
 	// @feature admin
-	const adminItems: AdminNavItem[] = [
-		{
-			title: m.nav_adminUsers,
-			href: resolve(adminRoutes.users.path),
-			icon: Users,
-			permission: adminRoutes.users.permission
-		},
-		{
-			title: m.nav_adminRoles,
-			href: resolve(adminRoutes.roles.path),
-			icon: Shield,
-			permission: adminRoutes.roles.permission
-		},
-		// @feature jobs
-		{
-			title: m.nav_adminJobs,
-			href: resolve(adminRoutes.jobs.path),
-			icon: Clock,
-			permission: adminRoutes.jobs.permission
-		},
-		// @end
-		// @feature oauth
-		{
-			title: m.nav_adminOAuthProviders,
-			href: resolve(adminRoutes.oauthProviders.path),
-			icon: KeyRound,
-			permission: adminRoutes.oauthProviders.permission
-		},
-		// @end
-	];
 
-	let visibleAdminItems = $derived(
-		adminItems.filter((item) => hasPermission(user, item.permission))
+	const sectionLabels: Record<RoleScope, () => string> = {
+		Tenant: m.nav_admin,
+		Platform: m.nav_platform
+	};
+
+	let adminSections = $derived(
+		getAdminSections(user).map((section): NavSection => ({
+			scope: section.scope,
+			label: sectionLabels[section.scope],
+			items: section.pages.map((key) => ({
+				title: adminPageNav[key].label,
+				href: resolve(adminRoutes[key].path),
+				icon: adminPageNav[key].icon
+			}))
+		}))
 	);
 	// @end
 
@@ -118,8 +85,8 @@
 	}
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs are pre-resolved using resolve() in items array -->
-<Sidebar.Root collapsible="icon" class="ps-[env(safe-area-inset-left,0px)]">
+<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs are pre-resolved using resolve() in items and adminSections -->
+<Sidebar.Root collapsible="icon">
 	<Sidebar.Header>
 		<Sidebar.Menu>
 			<Sidebar.MenuItem>
@@ -187,12 +154,12 @@
 			</Sidebar.GroupContent>
 		</Sidebar.Group>
 		<!-- @feature admin -->
-		{#if visibleAdminItems.length > 0}
+		{#each adminSections as section (section.scope)}
 			<Sidebar.Group>
-				<Sidebar.GroupLabel>{m.nav_admin()}</Sidebar.GroupLabel>
+				<Sidebar.GroupLabel>{section.label()}</Sidebar.GroupLabel>
 				<Sidebar.GroupContent>
 					<Sidebar.Menu>
-						{#each visibleAdminItems as item (item.href)}
+						{#each section.items as item (item.href)}
 							<Sidebar.MenuItem>
 								<Sidebar.MenuButton tooltipContent={item.title()} isActive={isActive(item.href)}>
 									{#snippet child({ props })}
@@ -212,7 +179,7 @@
 					</Sidebar.Menu>
 				</Sidebar.GroupContent>
 			</Sidebar.Group>
-		{/if}
+		{/each}
 		<!-- @end -->
 	</Sidebar.Content>
 	<Sidebar.Footer class="pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
@@ -235,7 +202,7 @@
 						onclick={() => (shortcutsState.isHelpOpen = true)}
 					>
 						<CircleHelp />
-						<span class="flex-1">{m.shortcuts_help()}</span>
+						<span class="flex-1 truncate">{m.shortcuts_help()}</span>
 						<kbd
 							class="pointer-events-none ms-auto inline-flex h-5 shrink-0 items-center rounded border bg-muted px-1 font-mono text-[10px] font-medium text-muted-foreground select-none group-data-[collapsible=icon]:hidden"
 						>

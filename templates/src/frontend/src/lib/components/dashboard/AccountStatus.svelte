@@ -53,8 +53,8 @@
 						</p>
 					</div>
 				</div>
-
 				<!-- @feature 2fa -->
+
 				<div class="flex items-center gap-3">
 					{#if user?.twoFactorEnabled}
 						<CircleCheck aria-hidden="true" class="size-5 shrink-0 text-success" />

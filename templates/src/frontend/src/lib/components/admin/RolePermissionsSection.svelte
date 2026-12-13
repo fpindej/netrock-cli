@@ -10,26 +10,69 @@
 	import { toast } from '$lib/components/ui/sonner';
 	import { invalidateAll } from '$app/navigation';
 	import type { Cooldown } from '$lib/state';
-	import type { PermissionGroup } from '$lib/types';
+	import type { PermissionGroup, RoleScope } from '$lib/types';
+	import {
+		formatRoleNamesAnd,
+		getAssignablePermissionGroups,
+		getDisplayedRolePermissions,
+		getHiddenPlatformGroupNames,
+		getRolePermissionsToSave
+	} from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
+	import { roleAuthorityErrorMessages } from './role-errors';
 
 	interface Props {
 		roleId: string;
+		/**
+		 * The role's scope: a tenant role lists no platform permission group and never saves a
+		 * platform permission. Required, so every consumer passes it explicitly.
+		 */
+		roleScope: RoleScope | undefined;
 		permissionGroups: PermissionGroup[];
 		selectedPermissions: string[];
 		canEditPermissions: boolean;
+		/** The role implicitly grants every permission: all show checked and stay read-only. */
+		grantsAllPermissions?: boolean;
+		/**
+		 * Explains why the caller may not edit the permissions; `undefined` exactly when they may.
+		 * Required, so every consumer passes the reason explicitly.
+		 */
+		readOnlyMessage: string | undefined;
 		cooldown: Cooldown;
+		/**
+		 * The permission list failed to load: a warning replaces the choices, and nothing can be
+		 * saved until a reload succeeds.
+		 */
 		permissionsLoadFailed?: boolean;
+		/**
+		 * The permissions the caller may grant; any other one is locked with a reason. `null` when
+		 * the permissions are read-only, so no row is marked. Required, so every consumer decides.
+		 */
+		grantable: ReadonlySet<string> | null;
 	}
 
 	let {
 		roleId,
+		roleScope,
 		permissionGroups,
 		selectedPermissions = $bindable(),
 		canEditPermissions,
+		grantsAllPermissions = false,
+		readOnlyMessage,
 		cooldown,
-		permissionsLoadFailed = false
+		permissionsLoadFailed = false,
+		grantable
 	}: Props = $props();
+
+	// A grants-all role is never editable here, so the all-checked display set cannot reach the
+	// bound selection or the save request. Without the permission list there is nothing to choose
+	// from, so the save action is withheld too.
+	let editable = $derived(canEditPermissions && !grantsAllPermissions && !permissionsLoadFailed);
+	let assignableGroups = $derived(getAssignablePermissionGroups(permissionGroups, roleScope));
+	let displayedPermissions = $derived(
+		getDisplayedRolePermissions(selectedPermissions, assignableGroups, grantsAllPermissions)
+	);
+	let hiddenGroups = $derived(getHiddenPlatformGroupNames(permissionGroups, roleScope));
 
 	let isSavingPermissions = $state(false);
 
@@ -37,7 +80,9 @@
 		isSavingPermissions = true;
 		const { response, error } = await browserClient.PUT('/api/v1/admin/roles/{id}/permissions', {
 			params: { path: { id: roleId } },
-			body: { permissions: selectedPermissions }
+			body: {
+				permissions: getRolePermissionsToSave(selectedPermissions, permissionGroups, roleScope)
+			}
 		});
 		isSavingPermissions = false;
 
@@ -47,7 +92,8 @@
 		} else {
 			handleMutationError(response, error, {
 				cooldown,
-				fallback: m.admin_roles_permissionsSaveError()
+				fallback: m.admin_roles_permissionsSaveError(),
+				messagesByCode: roleAuthorityErrorMessages
 			});
 		}
 	}
@@ -65,19 +111,25 @@
 				<Alert.Description>{m.admin_warning_permissionsUnavailable()}</Alert.Description>
 			</Alert.Root>
 		{/if}
-		{#if !canEditPermissions}
-			<ReadOnlyNotice message={m.common_readOnlyNotice()} />
+		{#if readOnlyMessage}
+			<ReadOnlyNotice message={readOnlyMessage} />
 		{/if}
 		<RolePermissionEditor
-			{permissionGroups}
-			selected={selectedPermissions}
-			disabled={!canEditPermissions}
+			permissionGroups={assignableGroups}
+			selected={displayedPermissions}
+			disabled={!editable}
+			grantable={editable ? grantable : null}
 			onchange={(perms) => (selectedPermissions = perms)}
 		/>
-		{#if canEditPermissions}
+		{#if hiddenGroups.length > 0}
+			<p class="text-xs text-muted-foreground">
+				{m.admin_roles_platformGroupsHidden({ groups: formatRoleNamesAnd(hiddenGroups) })}
+			</p>
+		{/if}
+		{#if editable}
 			<div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
 				<Button
-					class="w-full sm:w-auto"
+					class="min-h-11 w-full sm:w-auto"
 					disabled={isSavingPermissions || cooldown.active}
 					onclick={savePermissions}
 				>

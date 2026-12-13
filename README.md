@@ -1,20 +1,22 @@
 # netrock-cli
 
-**.NET API project generator.** Pick features, preview, download - entirely in the browser.
+**Generator for [netrock](https://github.com/fpindej/netrock) projects.** Pick features, preview the files, download a ZIP. Everything runs in your browser.
 
-**[Try the generator](https://netrock.dev)** (alpha) | [Main repo (netrock)](https://github.com/fpindej/netrock) | [Buy me a coffee](https://buymeacoffee.com/fpindej)
+**[Try the generator](https://netrock.dev)** | [netrock (the source template)](https://github.com/fpindej/netrock) | [Buy me a coffee](https://buymeacoffee.com/fpindej)
 
-> This generator is in alpha - built 99% with [Claude](https://claude.ai). The original [netrock](https://github.com/fpindej/netrock) repository is also heavily Claude-assisted, built from patterns and learnings across personal projects. Expect rough edges. Issues and PRs are very welcome at both repos.
+> Built almost entirely with [Claude](https://claude.ai). netrock itself is heavily Claude-assisted too, distilled from patterns across personal projects. Issues and PRs are welcome at both repos.
 
 ## What it does
 
-You pick a project name, choose features, and get a complete .NET 10 API project as a zip - builds, tests pass, ready to deploy. No server needed, everything runs client-side.
+You pick a project name and the features you want. You get a .NET 10 Clean Architecture API, optionally with a SvelteKit frontend, that builds and passes its tests. The output matches what you would get by cloning netrock and running its `init.sh`, minus the features you left out. Nothing is uploaded: generation happens client-side. The web generator uses netrock's default base port, 13000; the local CLI lets you pick another.
+
+The current templates track **netrock v1.6.1**.
 
 ## Try it
 
 ### Web (recommended)
 
-Visit **[netrock.dev](https://netrock.dev)** - pick features, preview the file tree, download a zip.
+Visit **[netrock.dev](https://netrock.dev)**: pick a preset or individual features, browse the generated files, download the ZIP.
 
 ### CLI (local)
 
@@ -25,121 +27,66 @@ pnpm install
 pnpm generate
 ```
 
-The interactive CLI asks for a project name and lets you pick a preset or choose features individually. Output goes to `output/<project-name>/`.
+The interactive CLI asks for a project name, a base port and the features. Output goes to `output/<ProjectName>/`. That folder sits inside the netrock-cli repository, so move the project out before running `./setup.sh` (or pass `--no-commit`).
+
+### After downloading
 
 ```bash
-cd output/your-project
-dotnet build src/backend/YourProject.slnx
-dotnet test src/backend/YourProject.slnx
+cd your-project
+./setup.sh        # or ./setup.ps1 on Windows
 ```
 
-## What you get
+`setup.sh` finishes what netrock's `init.sh` does after copying files: restores tools and packages, builds, creates the `Initial` EF Core migration, runs the tests, commits the migration and then deletes itself. Run `./setup.sh --help` for the flags (`--no-migration`, `--no-build`, `--no-commit`, `--yes`).
 
-A generated project includes:
+Then start everything with Aspire (needs Docker):
 
-- **.NET 10 API** - Clean Architecture (Domain, Shared, Application, Infrastructure, WebApi)
-- **PostgreSQL** - EF Core with strongly-typed configuration
-- **Health checks** - Readiness and liveness endpoints
-- **OpenAPI** - Auto-generated API documentation
-- **Serilog** - Structured logging with OpenTelemetry support
-- **Security** - CORS, rate limiting, security headers, exception handling middleware
-- **Tests** - Architecture tests (NetArchTest), unit tests, API integration tests (xUnit)
-- **Docker** - Dockerfile and build configuration
+```bash
+dotnet run --project src/backend/YourProject.AppHost
+```
 
 ## Features
 
-Features are modular. Pick what you need, skip what you don't. Dependencies are resolved automatically.
+Pick what you need. Dependencies are resolved automatically.
 
-| Feature | Description | Dependencies |
-|---|---|---|
-| **Core** | Clean Architecture skeleton, PostgreSQL, health checks | (always included) |
-| **Authentication** | Local login, registration, JWT + refresh tokens, email (SMTP + templates), email verification, password reset | Core |
-| **Two-factor auth** | TOTP-based 2FA with recovery codes | Auth |
-| **External OAuth** | Google, GitHub, Microsoft, and more | Auth |
-| **Captcha** | Cloudflare Turnstile on register and forgot password | Auth |
-| **Background jobs** | Hangfire job scheduling with PostgreSQL storage | Auth |
-| **File storage** | S3/MinIO file storage abstraction | Core |
-| **Avatar uploads** | User avatar upload with image processing | Auth, File storage |
-| **Audit trail** | Event logging for security-sensitive actions | Core |
-| **Admin panel** | User management, role management, system admin | Auth, Audit |
-| **Aspire** | .NET Aspire for local dev orchestration with OTEL | Core |
-| **SvelteKit frontend** | Full reference frontend with all feature UIs | Auth (coming soon) |
+| Feature                | What it adds                                                                                                                                                                                                                                | Requires           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| **Core**               | Clean Architecture layers, Result pattern, ProblemDetails with stable error codes, PostgreSQL + EF Core, health checks, Serilog + OpenTelemetry, rate limiting, security headers, architecture tests, CI and Docker workflows, project docs | (always included)  |
+| **Aspire**             | Local orchestration of PostgreSQL, the API, the frontend and dependencies (RustFS, MailPit) with the Aspire dashboard                                                                                                                       | (always included)  |
+| **Email (SMTP)**       | SMTP email service with Liquid templates                                                                                                                                                                                                    | Core               |
+| **Authentication**     | Login, registration, JWT + refresh tokens, email verification, password reset, roles with levels and permissions, PII masking                                                                                                               | Email              |
+| **Two-factor auth**    | TOTP 2FA with recovery codes                                                                                                                                                                                                                | Auth               |
+| **External OAuth**     | Google, GitHub, Microsoft, Apple, Discord, Facebook, GitLab, LinkedIn, Slack, Twitch                                                                                                                                                        | Auth               |
+| **Captcha**            | Cloudflare Turnstile on register and forgot password                                                                                                                                                                                        | Auth               |
+| **Background jobs**    | Hangfire with PostgreSQL storage; with email, retried email delivery                                                                                                                                                                        | Core               |
+| **File storage**       | S3-compatible storage (RustFS locally)                                                                                                                                                                                                      | Core               |
+| **Avatar uploads**     | Avatar upload with image processing                                                                                                                                                                                                         | Auth, File storage |
+| **Audit trail**        | Append-only audit events for security-sensitive actions                                                                                                                                                                                     | Core               |
+| **Admin panel**        | User management, role levels, platform administration                                                                                                                                                                                       | Auth, Audit        |
+| **SvelteKit frontend** | Svelte 5 reference client with Tailwind, shadcn-svelte and i18n that adapts to the features you pick                                                                                                                                        | Core               |
+| **Claude agent team**  | `CLAUDE.md`, `FILEMAP.md`, 7 agents, path-scoped rules, a ship-pr workflow and lifecycle hooks                                                                                                                                              | Core               |
+| **Claude skills**      | 20 skills for verification, PRs, releases and scaffolding                                                                                                                                                                                   | Claude agent team  |
 
 ### Presets
 
-| Preset | What's included |
-|---|---|
-| **Minimal** | Core + Auth |
-| **Standard** | Core, Auth, Jobs, Audit, Admin, Aspire |
-| **Full** | All 11 backend features |
+| Preset       | What's included                                              |
+| ------------ | ------------------------------------------------------------ |
+| **Minimal**  | Core API without authentication                              |
+| **Standard** | Core, Auth, Jobs, Audit, Admin, Claude agent team and skills |
+| **Full**     | Every backend feature with all OAuth providers               |
 
-## Architecture
-
-```mermaid
-graph LR
-    subgraph "packages/core"
-        G[Generator] --> P[Template Processor]
-        G --> R[Dependency Resolver]
-        G --> N[Namespace Substitution]
-        R --> FD[Feature Definitions]
-        R --> M[Manifests]
-        P --> T["templates/"]
-    end
-
-    subgraph "packages/web"
-        W[SvelteKit UI] --> G
-    end
-
-    U((User)) --> W
-    G --> O["output/"]
-```
-
-### Generation pipeline
-
-```mermaid
-flowchart LR
-    A[Select features] --> B[Resolve dependencies]
-    B --> C[Collect manifest files]
-    C --> D["Process @feature markers"]
-    D --> E[Substitute namespace]
-    E --> F[Generate secrets]
-    F --> G[Write output]
-```
-
-## Project structure
-
-```
-netrock-cli/
-  packages/
-    core/           Pure TypeScript engine (no framework dependencies)
-      src/
-        engine/     Generator, template processor, naming, secrets
-        features/   Feature definitions, dependency graph
-        graph/      Dependency resolver
-        manifests/  Per-feature file declarations (11 manifests, 410 files)
-        presets/    Preset configurations
-      tests/        Unit + integration tests (vitest)
-    web/            SvelteKit static site (the generator UI)
-      src/
-        lib/        Components, stores, utilities
-        routes/     Single-page app with scroll-based navigation
-  scripts/
-    generate.ts     Interactive CLI script
-    deploy.sh       Docker build + push to Docker Hub
-  templates/        Source template files (valid .NET code with @feature markers)
-```
+The frontend toggle is independent of the preset.
 
 ## How it works
 
-1. **Feature resolution** - Your selection is expanded with required dependencies
-2. **File collection** - Each enabled feature's manifest declares which template files to include
-3. **Template processing** - Files with `@feature` markers have conditional blocks stripped or kept based on your selection
-4. **Namespace substitution** - `MyProject` placeholder is replaced with your project name in PascalCase (paths, content, DB context, solution file)
-5. **Secret generation** - JWT signing key and encryption key are generated fresh
+1. **Feature resolution** - your selection is expanded with its dependencies
+2. **File collection** - each enabled feature's manifest lists the template files it owns; a file inside a .NET project folder ships only with that project
+3. **Marker processing** - `@feature` blocks are kept or stripped per your selection
+4. **Naming** - `myproject` and `MyProject` are replaced with your slug and PascalCase name in paths and content, exactly like netrock's `init.sh`
+5. **Ports and secrets** - every port is derived from the base port (default 13000, same offsets as `init.sh`), and the JWT key and encryption key are generated fresh
 
 ### Template markers
 
-Template files are valid, compilable C# code. Conditional sections use comment markers:
+Template files stay valid, compilable code. Conditional sections use comment markers:
 
 ```csharp
 // @feature auth
@@ -149,72 +96,63 @@ using MyProject.Infrastructure.Features.Authentication;
 // @feature !auth
 internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options) : DbContext(options)
 // @end
-// @feature auth
-internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options)
-    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
-// @end
 ```
 
-`@feature name` keeps the block when the feature is enabled. `@feature !name` keeps it when the feature is disabled. Both markers are stripped from output.
-
-Markers work across file types:
-- C#/TypeScript/JSON: `// @feature name` ... `// @end`
-- HTML/Svelte/XML: `<!-- @feature name -->` ... `<!-- @end -->`
-- YAML/shell: `# @feature name` ... `# @end`
+- `@feature name` keeps the block when the feature is on; `@feature !name` when it is off
+- `@feature a+!b` keeps it only when every term holds
+- Blocks nest; markers are removed from the output
+- Markdown table rows can gate a single clause inline: `<!-- @feature id -->text<!-- @end -->`
+- Comment styles: `//` (C#, TypeScript, JSON), `#` (YAML, shell), `<!-- -->` (HTML, Svelte, XML, Markdown)
+- A file that ends up empty is left out
 
 ## Development
 
 ```bash
 pnpm install
-pnpm test          # Run all tests
-pnpm build         # Build all packages
-pnpm generate      # Try the CLI generator
-pnpm dev           # Run the web UI locally
+pnpm test          # core unit, snapshot and integration tests
+pnpm build         # build all packages
+pnpm check         # svelte-check for the web UI
+pnpm generate      # interactive CLI
+pnpm dev           # web UI on localhost
 ```
 
-### Tests
+### Verifying the templates
 
 ```bash
-pnpm --filter @netrock/core test    # Unit + integration tests
-pnpm --filter @netrock/web build    # Verify web build
+# Diff the Full preset against a netrock clone initialized with init.sh
+git clone --branch v1.6.1 https://github.com/fpindej/netrock.git /tmp/ref
+(cd /tmp/ref && ./init.sh --name Acme --port 14000 --yes)
+pnpm --filter @netrock/core build
+pnpm tsx scripts/parity.ts --reference /tmp/ref --name Acme --port 14000
+
+# Generate many feature combinations and run dotnet build + test and the
+# frontend lint, check, test and build for each (slow)
+pnpm tsx scripts/audit.ts --list
+pnpm tsx scripts/audit.ts --jobs 4
 ```
 
-Integration tests generate full projects and verify the output compiles and passes `dotnet build` + `dotnet test`.
+CI runs the core tests, the web checks and a matrix of presets and feature combinations through `dotnet build`, `dotnet test` and the frontend checks.
 
-### Deploy
+## Project structure
 
-```bash
-./scripts/deploy.sh         # Build + push to Docker Hub (linux/amd64)
-./scripts/deploy.sh v0.1.0  # With version tag
 ```
-
-## Progress
-
-- [x] Phase 1 - Feature mapping (12 features defined with dependency graph)
-- [x] Phase 2 - Core engine (dependency resolver, template processor, namespace substitution, presets)
-- [x] Phase 3 - Feature modules (11 backend features with manifests and cross-cutting markers)
-- [ ] Phase 3 - SvelteKit frontend templates (#79)
-- [x] Phase 4 - Testing (snapshot tests, feature combination matrix, build verification)
-- [x] Web UI - Interactive generator (alpha, live)
-- [ ] Phase 5 - Launch (domain, analytics, docs, releases)
-
-### Verified combinations
-
-All feature combinations generate projects that build and pass their full test suites:
-
-| Combination | dotnet tests |
-|---|---|
-| Core-only | 10 |
-| Minimal (Core + Auth) | 349 |
-| Standard (6 features) | 916 |
-| Full (11 features) | 1,041 |
-
-9 feature combinations tested in CI across the full matrix.
+netrock-cli/
+  packages/
+    core/        Pure TypeScript engine: feature graph, manifests, marker processor, naming, ports, secrets
+    web/         SvelteKit static site (netrock.dev)
+  scripts/
+    generate.ts      interactive CLI
+    generate-ci.ts   non-interactive generation for CI
+    parity.ts        diff against an init.sh-initialized netrock clone
+    audit.ts         feature combination matrix
+    deploy.sh        Docker build + push
+  templates/     the netrock skeleton with @feature markers
+```
 
 ## Related
 
-- **[netrock](https://github.com/fpindej/netrock)** - The original .NET + SvelteKit production template this generator is based on
-- **[netrock.dev](https://netrock.dev)** - Live generator (alpha)
+- **[netrock](https://github.com/fpindej/netrock)** - the .NET + SvelteKit template this generator is built from
+- **[netrock.dev](https://netrock.dev)** - the live generator
 
 ## License
 

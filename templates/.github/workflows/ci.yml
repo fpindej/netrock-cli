@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions:
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      # @feature frontend
+      frontend: ${{ steps.filter.outputs.frontend }}
+      # @end
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'src/backend/**'
+              - 'global.json'
+            # @feature frontend
+            frontend:
+              - 'src/frontend/**'
+              # @feature audit
+              # audit.test.ts fails when a backend audit action has no frontend label
+              - 'src/backend/MyProject.Application/Features/Audit/AuditActions.cs'
+              # @end
+              # @feature admin
+              # routes.test.ts fails when an admin page's scope differs from its permission's scope
+              - 'src/backend/MyProject.Application/Identity/Constants/AppPermissions.cs'
+              # @end
+            # @end
+
+  backend-build:
+    name: Backend build
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('src/backend/**/*.csproj', 'src/backend/Directory.Packages.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # The Aspire CLI version is read from Aspire.Hosting.AppHost, which DnxPinned pairs the CLI with.
+      - name: Read Aspire version
+        id: aspire
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*Include="Aspire\.Hosting\.AppHost" Version="\([^"]*\)".*/\1/p' src/backend/Directory.Packages.props)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Aspire.Hosting.AppHost needs a literal version in Directory.Packages.props (got '${version}')"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # Aspire CLI bundle (dashboard, DCP) that the AppHost build provisions on first use.
+      # Keyed on the Aspire version only; no restore-keys, so another version's bundle is never reused.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.aspire
+          key: aspire-${{ runner.os }}-${{ steps.aspire.outputs.version }}
+
+      # Explicit step so a slow or failed download surfaces here instead of as ASPIRE009
+      # (120s cap) mid-build.
+      - name: Provision Aspire CLI bundle
+        run: dotnet dnx --yes "aspire.cli@${{ steps.aspire.outputs.version }}" -- setup
+
+      - name: Restore
+        run: dotnet restore src/backend/MyProject.slnx
+
+      - name: Build
+        run: dotnet build src/backend/MyProject.slnx --no-restore -c Release
+
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: >-
+          dotnet test src/backend/MyProject.slnx
+          --no-build -c Release
+          --collect:"XPlat Code Coverage"
+          --results-directory ./coverage
+
+      - name: Generate coverage report
+        if: always() && steps.test.outcome != 'skipped'
+        uses: danielpalme/ReportGenerator-GitHub-Action@v5
+        with:
+          reports: 'coverage/**/coverage.cobertura.xml'
+          targetdir: coverage-report
+          reporttypes: 'MarkdownSummaryGithub'
+
+      - name: Publish coverage summary
+        if: always() && steps.test.outcome != 'skipped'
+        run: cat coverage-report/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
+
+      - name: Fail if tests failed
+        if: steps.test.outcome == 'failure'
+        run: exit 1
+  # @feature frontend
+
+  frontend-checks:
+    name: Frontend checks
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: src/frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Load test environment
+        run: cp .env.test .env
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Type check
+        run: pnpm run check
+
+      - name: Test
+        run: pnpm test
+  # @end
+
+  # changes must stay in needs: if it fails, every area job is skipped and the
+  # gate would otherwise pass with nothing run.
+  ci-passed:
+    name: CI passed
+    if: always()
+    # @feature frontend
+    needs: [changes, backend-build, frontend-checks]
+    # @end
+    # @feature !frontend
+    needs: [changes, backend-build]
+    # @end
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Verify upstream jobs
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" || "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::One or more upstream jobs failed or were cancelled"
+            exit 1
+          fi
+          echo "All upstream jobs passed or were skipped"

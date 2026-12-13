@@ -4,6 +4,32 @@ All notable changes to the netrock generator will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.11.0] - 2026-12-13
+
+### Added
+
+- Templates synced to netrock v1.6.1: role levels with placement and authority rules, platform and tenant permission scopes, PII masking with `users.view_pii`, request log enrichment with an actor scope, the multitenancy seam, refreshed docs and CI
+- Generated projects now match netrock's `init.sh` output: project slug, every port derived from a chosen base port (default 13000, same offsets), fresh 64-character JWT and encryption keys, and the dev superuser in `appsettings.Development.json` when Authentication is selected
+- Base port prompt in the local CLI (`pnpm generate`) and `--port` in `generate-ci.ts`
+- `setup.sh` and `setup.ps1` rewritten to finish what `init.sh` does: restore, build, create the `Initial` migration, run the tests, commit the migration, then delete themselves (`--no-migration`, `--no-build`, `--no-commit`, `--yes`)
+- The reworked Claude Code setup from netrock: 7 agents, path-scoped backend, frontend and infra rules, a ship-pr workflow, 4 lifecycle hooks and 20 skills, each gated by the features you pick
+- netrock's MIT `LICENSE` ships with every project
+
+### Changed
+
+- Template docs, rules and `FILEMAP.md` only mention files, tests and skills that ship with your feature set
+- A file inside a .NET project folder ships only together with that project
+- Local file storage runs on RustFS instead of MinIO, as in netrock
+
+### Fixed
+
+- Project names containing `myproject` are no longer doubled during substitution
+- Templated JSON files no longer keep a trailing comma after a gated entry
+- Reduced frontends (no auth, no admin and similar) pass lint, prettier and type checks
+- `UserService` only injects file storage when avatars are enabled
+- `setup.sh` is executable straight out of the downloaded ZIP, so `./setup.sh` no longer needs `chmod +x`
+- Generated docs, skills and `FILEMAP.md` no longer describe features, routes or audit behavior missing from your feature set
+
 ## [0.10.0] - 2026-08-17
 
 ### Added

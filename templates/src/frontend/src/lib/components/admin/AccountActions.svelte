@@ -113,7 +113,7 @@
 		{#if user.isLockedOut}
 			<Button
 				variant="outline"
-				class="w-full sm:w-auto"
+				class="min-h-11 w-full sm:w-auto"
 				disabled={isUnlocking || cooldown.active}
 				onclick={unlockUser}
 			>
@@ -130,7 +130,7 @@
 		{:else}
 			<Button
 				variant="outline"
-				class="w-full sm:w-auto"
+				class="min-h-11 w-full sm:w-auto"
 				disabled={isLocking || cooldown.active}
 				onclick={lockUser}
 			>
@@ -149,7 +149,7 @@
 		<Dialog.Root bind:open={resetDialogOpen}>
 			<Dialog.Trigger>
 				{#snippet child({ props })}
-					<Button variant="outline" class="w-full sm:w-auto" {...props}>
+					<Button variant="outline" class="min-h-11 w-full sm:w-auto" {...props}>
 						<KeyRound class="me-2 h-4 w-4" />
 						{m.admin_userDetail_sendPasswordReset()}
 					</Button>
@@ -163,10 +163,14 @@
 					</Dialog.Description>
 				</Dialog.Header>
 				<Dialog.Footer class="flex-col-reverse sm:flex-row">
-					<Button variant="outline" onclick={() => (resetDialogOpen = false)}>
+					<Button variant="outline" class="min-h-11" onclick={() => (resetDialogOpen = false)}>
 						{m.common_cancel()}
 					</Button>
-					<Button disabled={isSendingReset || cooldown.active} onclick={sendPasswordReset}>
+					<Button
+						class="min-h-11"
+						disabled={isSendingReset || cooldown.active}
+						onclick={sendPasswordReset}
+					>
 						{#if cooldown.active}
 							{m.common_waitSeconds({ seconds: cooldown.remaining })}
 						{:else}
@@ -183,7 +187,7 @@
 		<AlertDialog.Root bind:open={deleteDialogOpen}>
 			<AlertDialog.Trigger>
 				{#snippet child({ props })}
-					<Button variant="destructive" class="w-full sm:w-auto" {...props}>
+					<Button variant="destructive" class="min-h-11 w-full sm:w-auto" {...props}>
 						<Trash2 class="me-2 h-4 w-4" />
 						{m.admin_userDetail_deleteAccount()}
 					</Button>
@@ -197,9 +201,9 @@
 					</AlertDialog.Description>
 				</AlertDialog.Header>
 				<AlertDialog.Footer class="flex-col-reverse sm:flex-row">
-					<AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+					<AlertDialog.Cancel class="min-h-11">{m.common_cancel()}</AlertDialog.Cancel>
 					<AlertDialog.Action
-						class="bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
+						class="min-h-11 bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90"
 						disabled={isDeleting || cooldown.active}
 						onclick={(e: MouseEvent) => {
 							e.preventDefault();

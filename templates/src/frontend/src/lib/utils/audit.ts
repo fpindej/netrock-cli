@@ -1,7 +1,14 @@
 // @feature audit
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 
 type TimelineVariant = 'default' | 'success' | 'destructive' | 'warning';
+
+/**
+ * Metadata keys that descriptions never print. `authorityScope` marks platform actions (jobs,
+ * OAuth providers) for auditors and API clients; its raw value means nothing in a timeline.
+ */
+const HIDDEN_METADATA_KEYS: ReadonlySet<string> = new Set(['authorityScope']);
 
 export function getAuditActionLabel(action: string | undefined): string {
 	switch (action) {
@@ -51,6 +58,8 @@ export function getAuditActionLabel(action: string | undefined): string {
 			return m.audit_action_adminDeleteRole();
 		case 'AdminSetRolePermissions':
 			return m.audit_action_adminSetRolePermissions();
+		case 'SystemRevokePlatformPermissions':
+			return m.audit_action_systemRevokePlatformPermissions();
 		case 'AvatarUpload':
 			return m.audit_action_avatarUpload();
 		case 'AvatarRemove':
@@ -81,6 +90,16 @@ export function getAuditActionLabel(action: string | undefined): string {
 			return m.audit_action_adminUpdateOAuthProvider();
 		case 'AdminTestOAuthProvider':
 			return m.audit_action_adminTestOAuthProvider();
+		case 'AdminTriggerJob':
+			return m.audit_action_adminTriggerJob();
+		case 'AdminPauseJob':
+			return m.audit_action_adminPauseJob();
+		case 'AdminResumeJob':
+			return m.audit_action_adminResumeJob();
+		case 'AdminRemoveJob':
+			return m.audit_action_adminRemoveJob();
+		case 'AdminRestoreJobs':
+			return m.audit_action_adminRestoreJobs();
 		case 'AdminDisableTwoFactor':
 			return m.audit_action_adminDisableTwoFactor();
 		case 'PasswordSet':
@@ -90,6 +109,11 @@ export function getAuditActionLabel(action: string | undefined): string {
 	}
 }
 
+/**
+ * Timeline variant of an audit action. Actions that record their outcome in `success` metadata
+ * (an OAuth provider test; a job restore, which is recorded even when it fails part-way) are
+ * `warning` whatever the outcome, so a failed attempt never shows as a success.
+ */
 export function getAuditActionVariant(action: string | undefined): TimelineVariant {
 	if (!action) return 'default';
 
@@ -103,11 +127,13 @@ export function getAuditActionVariant(action: string | undefined): TimelineVaria
 		case 'ExternalLoginSuccess':
 		case 'ExternalAccountCreated':
 		case 'PasswordSet':
+		case 'AdminResumeJob':
 			return 'success';
 		case 'LoginFailure':
 		case 'AccountDeletion':
 		case 'AdminDeleteUser':
 		case 'AdminDeleteRole':
+		case 'AdminRemoveJob':
 		case 'AdminLockUser':
 		case 'AdminDisableTwoFactor':
 		case 'TwoFactorLoginFailure':
@@ -122,6 +148,7 @@ export function getAuditActionVariant(action: string | undefined): TimelineVaria
 		case 'AdminCreateRole':
 		case 'AdminUpdateRole':
 		case 'AdminSetRolePermissions':
+		case 'SystemRevokePlatformPermissions':
 		case 'AvatarUpload':
 		case 'AvatarRemove':
 		case 'TwoFactorRecoveryCodesRegenerated':
@@ -130,15 +157,19 @@ export function getAuditActionVariant(action: string | undefined): TimelineVaria
 		case 'ExternalAccountUnlinked':
 		case 'AdminUpdateOAuthProvider':
 		case 'AdminTestOAuthProvider':
+		case 'AdminRestoreJobs':
+		case 'AdminTriggerJob':
+		case 'AdminPauseJob':
 			return 'warning';
 		default:
 			return 'default';
 	}
 }
 
+/** Short audit timestamp (month, day and time) in the app language, or `-` when absent. */
 export function formatAuditDate(date: string | null | undefined): string {
 	if (!date) return '-';
-	return new Date(date).toLocaleString(undefined, {
+	return new Date(date).toLocaleString(getLocale(), {
 		month: 'short',
 		day: 'numeric',
 		hour: '2-digit',
@@ -146,9 +177,10 @@ export function formatAuditDate(date: string | null | undefined): string {
 	});
 }
 
+/** Full audit date and time in the app language, or `-` when absent. */
 export function formatAuditDateFull(date: string | null | undefined): string {
 	if (!date) return '-';
-	return new Date(date).toLocaleString();
+	return new Date(date).toLocaleString(getLocale());
 }
 
 export function getAuditDescription(
@@ -164,7 +196,20 @@ export function getAuditDescription(
 			return m.audit_desc_role({ role: String(parsed['Role'] ?? parsed['role']) });
 		}
 
-		const keys = Object.keys(parsed);
+		const jobId = parsed['jobId'];
+		if (typeof jobId === 'string') {
+			return m.audit_desc_job({ job: jobId });
+		}
+
+		const definitionCount = parsed['definitionCount'];
+		if (typeof definitionCount === 'number') {
+			// A restore that failed part-way records the definitions re-registered before the failure
+			return parsed['success'] === false
+				? m.audit_desc_jobDefinitionsIncomplete({ count: definitionCount })
+				: m.audit_desc_jobDefinitions({ count: definitionCount });
+		}
+
+		const keys = Object.keys(parsed).filter((k) => !HIDDEN_METADATA_KEYS.has(k));
 		if (keys.length > 0) {
 			return keys.map((k) => `${k}: ${String(parsed[k])}`).join(', ');
 		}

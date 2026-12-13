@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
@@ -10,17 +11,23 @@ using MyProject.Application.Features.Admin;
 using MyProject.Application.Features.Admin.Dtos;
 // @feature audit
 using MyProject.Application.Features.Audit;
+using MyProject.Application.Features.Audit.Dtos;
 // @end
 using MyProject.Application.Features.Email;
 using MyProject.Application.Features.Email.Models;
 // @feature file-storage
 using MyProject.Application.Features.FileStorage;
 // @end
+using MyProject.Application.Identity;
 using MyProject.Application.Identity.Constants;
+using MyProject.Application.Tenancy;
+using MyProject.Infrastructure.Features.Admin.Extensions;
+using MyProject.Infrastructure.Features.Authentication.Extensions;
 using MyProject.Infrastructure.Features.Authentication.Models;
 using MyProject.Infrastructure.Features.Authentication.Options;
 using MyProject.Infrastructure.Features.Authentication.Services;
 using MyProject.Infrastructure.Features.Email.Options;
+using MyProject.Infrastructure.Identity.Services;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Infrastructure.Persistence.Extensions;
 using MyProject.Shared;
@@ -31,12 +38,15 @@ namespace MyProject.Infrastructure.Features.Admin.Services;
 /// Identity-backed implementation of <see cref="IAdminService"/> for administrative user and role management.
 /// <para>
 /// All mutation operations enforce role hierarchy: the caller must have a strictly higher role rank
-/// than the target user. Self-action protection and last-admin guards are applied at this layer
+/// than the target user, and so does reading another user's audit trail. Self-action protection and
+/// the platform-operator lockout guard (<see cref="IPlatformOperatorGuard"/>) are applied at this layer
 /// to ensure consistent enforcement regardless of the consumer (controller, background job, etc.).
 /// </para>
 /// <para>
-/// Destructive actions (lock, role removal, deletion) revoke all active refresh tokens for the
-/// affected user and rotate their security stamp to invalidate in-flight access tokens.
+/// Lock and 2FA disable revoke all active refresh tokens and rotate the security stamp, ending every
+/// session. Deletion removes the refresh tokens with the user row and evicts the cached security
+/// stamp, so in-flight access tokens fail validation. Role assignment and removal only rotate the
+/// stamp: refresh tokens are kept, so the client can refresh and get a token with the new roles.
 /// </para>
 /// </summary>
 internal class AdminService(
@@ -50,6 +60,9 @@ internal class AdminService(
     // @feature audit
     IAuditService auditService,
     // @end
+    IRoleAuthorityResolver roleAuthorityResolver,
+    ITenantContext tenantContext,
+    IPlatformOperatorGuard platformOperatorGuard,
     // @feature file-storage
     IFileStorageService fileStorageService,
     // @end
@@ -61,24 +74,15 @@ internal class AdminService(
     private readonly AuthenticationOptions.EmailTokenOptions _emailTokenOptions = authenticationOptions.Value.EmailToken;
 
     /// <inheritdoc />
-    public async Task<AdminUserListOutput> GetUsersAsync(int pageNumber, int pageSize, string? search = null,
-        CancellationToken cancellationToken = default)
+    public async Task<AdminUserListOutput> GetUsersAsync(int pageNumber, int pageSize, bool canViewPii,
+        string? search = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Users.AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var searchLower = search.ToLowerInvariant();
-            query = query.Where(u =>
-                (u.UserName != null && u.UserName.ToLower().Contains(searchLower)) ||
-                (u.FirstName != null && u.FirstName.ToLower().Contains(searchLower)) ||
-                (u.LastName != null && u.LastName.ToLower().Contains(searchLower)));
-        }
+        var query = dbContext.Users.AsNoTracking().MatchingAdminSearch(search, canViewPii);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
         var users = await query
-            .OrderBy(u => u.UserName)
+            .OrderedForAdminList(canViewPii)
             .Paginate(pageNumber, pageSize)
             .ToListAsync(cancellationToken);
 
@@ -106,8 +110,8 @@ internal class AdminService(
     public async Task<Result> AssignRoleAsync(Guid callerUserId, Guid userId, AssignRoleInput input,
         CancellationToken cancellationToken = default)
     {
-        var roleExists = await roleManager.FindByNameAsync(input.Role) is not null;
-        if (!roleExists)
+        var role = await roleManager.FindByNameAsync(input.Role);
+        if (role is null)
         {
             return Result.Failure(ErrorMessages.Admin.RoleNotFound);
         }
@@ -119,27 +123,25 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
         }
 
-        var callerRoles = await GetUserRolesAsync(callerUserId);
-        var callerRank = AppRoles.GetHighestRank(callerRoles);
-
-        if (AppRoles.GetRoleRank(input.Role) >= callerRank)
+        var caller = hierarchyResult.Value;
+        if (UserAssignmentAuthority.EvaluateRoleRank(caller, role.Rank) is not null)
         {
             return Result.Failure(ErrorMessages.Admin.RoleAssignAboveRank);
         }
 
-        if (AppRoles.GetRoleRank(input.Role) == 0)
+        // Every assignment is escalation-checked: any role's permission set can be expanded at
+        // runtime, so system roles are not exempt. Callers holding the target's
+        // permissions (or the wildcard) pass; roles granting nothing pass unconditionally.
+        var escalationResult = await EnforceRolePermissionEscalationAsync(role, caller);
+        if (!escalationResult.IsSuccess)
         {
-            var escalationResult = await EnforceRolePermissionEscalationAsync(input.Role, callerRoles);
-            if (!escalationResult.IsSuccess)
-            {
-                return escalationResult;
-            }
+            return escalationResult;
         }
 
         if (await userManager.IsInRoleAsync(user, input.Role))
@@ -147,28 +149,42 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.RoleAlreadyAssigned);
         }
 
-        if (AppRoles.GetRoleRank(input.Role) > 0 && !user.EmailConfirmed)
+        // Any role that carries hierarchy authority (a stored rank above 0, ranked custom roles
+        // included) needs a verified email; unranked custom roles are permission bundles only
+        if (role.Rank > 0 && !user.EmailConfirmed)
         {
             return Result.Failure(ErrorMessages.Admin.EmailVerificationRequired);
+        }
+
+        if (!role.IsSystem)
+        {
+            // The rank and email checks above read a custom role's rank, which can change at runtime
+            // (RoleManagementService.UpdateRoleAsync). A new concurrency stamp on the tracked role is
+            // saved with the assignment, so a concurrent re-rank, which saves against the stamp it
+            // read, either sees this holder or fails on the stamp, and an assignment racing a
+            // committed re-rank fails here on the stale stamp instead. Without it a role raised to or
+            // above the caller's rank, or above 0 for an unverified user, could still be handed out.
+            // A system role's rank is fixed, so its assignments need no stamp and never conflict.
+            role.ConcurrencyStamp = Guid.NewGuid().ToString();
         }
 
         var result = await userManager.AddToRoleAsync(user, input.Role);
 
         if (!result.Succeeded)
         {
-            logger.LogWarning("AddToRoleAsync failed for user '{UserId}': {Errors}",
+            logger.LogWarning("AddToRoleAsync failed for user '{TargetUserId}': {Errors}",
                 userId, string.Join(", ", result.Errors.Select(e => e.Description)));
             return Result.Failure(ErrorMessages.Admin.RoleAssignFailed);
         }
 
         await RotateSecurityStampAsync(user, userId, cancellationToken);
         await InvalidateUserCacheAsync(userId);
-        logger.LogInformation("Role '{Role}' assigned to user '{UserId}' by admin '{CallerUserId}'",
+        logger.LogInformation("Role '{Role}' assigned to user '{TargetUserId}' by admin '{CallerUserId}'",
             input.Role, userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminAssignRole, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId,
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId,
             metadata: JsonSerializer.Serialize(new { role = input.Role }), ct: cancellationToken);
         // @end
 
@@ -179,8 +195,8 @@ internal class AdminService(
     public async Task<Result> RemoveRoleAsync(Guid callerUserId, Guid userId, string role,
         CancellationToken cancellationToken = default)
     {
-        var roleExists = await roleManager.FindByNameAsync(role) is not null;
-        if (!roleExists)
+        var roleEntity = await roleManager.FindByNameAsync(role);
+        if (roleEntity is null)
         {
             return Result.Failure(ErrorMessages.Admin.RoleNotFound);
         }
@@ -197,16 +213,13 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.RoleSelfRemove);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
         }
 
-        var callerRoles = await GetUserRolesAsync(callerUserId);
-        var callerRank = AppRoles.GetHighestRank(callerRoles);
-
-        if (AppRoles.GetRoleRank(role) >= callerRank)
+        if (UserAssignmentAuthority.EvaluateRoleRank(hierarchyResult.Value, roleEntity.Rank) is not null)
         {
             return Result.Failure(ErrorMessages.Admin.RoleRemoveAboveRank);
         }
@@ -216,29 +229,88 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.RoleNotAssigned);
         }
 
-        var lastSuperuserResult = await EnforceLastSuperuserProtectionAsync(userId, role, cancellationToken);
-        if (!lastSuperuserResult.IsSuccess)
+        // Lockout invariant: removing this one assignment may not leave zero platform
+        // operators (a user holding two operator roles may still drop one). Startup validation
+        // keeps every platform-operator definition at the highest rank of all roles, so for
+        // every seeded operator role (today only Superuser) the rank gate above fires first; the
+        // guard is defense in depth for a stored operator row outside the definitions, such as a
+        // hand-edited platform-operator role below the top rank.
+        //
+        // Capture, mutation and re-check share one transaction so two concurrent removals
+        // against the last two platform operators cannot jointly leave zero holders, and a
+        // target that becomes an operator concurrently cannot slip past a stale capture.
+        // Serializable is required: at READ COMMITTED a reader neither blocks on nor sees a
+        // concurrent uncommitted delete of a different row, so both re-checks could still
+        // pass; under serializable isolation Postgres aborts one transaction as transient and
+        // the retrying execution strategy re-runs it, where the fresh capture fails with the
+        // stable error code. The InMemory test provider is not relational and ignores
+        // transactions, hence the provider guard.
+        var removalResult = Result.Success();
+        var isRetry = false;
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            return lastSuperuserResult;
-        }
+            if (isRetry)
+            {
+                // A failed attempt leaves the change tracker dirty (Identity rotated the
+                // tracked user's ConcurrencyStamp and staged row changes that were rolled
+                // back), so retry from a clean tracker and a freshly loaded user.
+                dbContext.ChangeTracker.Clear();
+                var reloaded = await userManager.FindByIdAsync(userId.ToString());
+                if (reloaded is null)
+                {
+                    removalResult = Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
+                    return;
+                }
 
-        var result = await userManager.RemoveFromRoleAsync(user, role);
+                user = reloaded;
+            }
 
-        if (!result.Succeeded)
+            isRetry = true;
+
+            await using var transaction = dbContext.Database.IsRelational()
+                ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            var operatorCapture = await platformOperatorGuard.CaptureForRoleRemovalAsync(userId, roleEntity.Id,
+                ErrorMessages.Admin.LastRoleHolder, cancellationToken);
+            if (operatorCapture.IsFailure)
+            {
+                removalResult = operatorCapture;
+                return;
+            }
+
+            var result = await userManager.RemoveFromRoleAsync(user, role);
+            if (!result.Succeeded)
+            {
+                logger.LogWarning("RemoveFromRoleAsync failed for user '{TargetUserId}': {Errors}",
+                    userId, string.Join(", ", result.Errors.Select(e => e.Description)));
+                removalResult = Result.Failure(ErrorMessages.Admin.RoleRemoveFailed);
+                return;
+            }
+
+            removalResult = await platformOperatorGuard.RecheckAsync(operatorCapture.Value, cancellationToken);
+            if (removalResult.IsFailure)
+            {
+                return;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        });
+
+        if (removalResult.IsFailure)
         {
-            logger.LogWarning("RemoveFromRoleAsync failed for user '{UserId}': {Errors}",
-                userId, string.Join(", ", result.Errors.Select(e => e.Description)));
-            return Result.Failure(ErrorMessages.Admin.RoleRemoveFailed);
+            return removalResult;
         }
 
         await RotateSecurityStampAsync(user, userId, cancellationToken);
         await InvalidateUserCacheAsync(userId);
-        logger.LogInformation("Role '{Role}' removed from user '{UserId}' by admin '{CallerUserId}'",
+        logger.LogInformation("Role '{Role}' removed from user '{TargetUserId}' by admin '{CallerUserId}'",
             role, userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminRemoveRole, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId,
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId,
             metadata: JsonSerializer.Serialize(new { role }), ct: cancellationToken);
         // @end
 
@@ -261,7 +333,7 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.LockSelfAction);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
@@ -273,20 +345,27 @@ internal class AdminService(
 
         if (!result.Succeeded)
         {
-            logger.LogWarning("SetLockoutEndDateAsync (lock) failed for user '{UserId}': {Errors}",
+            logger.LogWarning("SetLockoutEndDateAsync (lock) failed for user '{TargetUserId}': {Errors}",
                 userId, string.Join(", ", result.Errors.Select(e => e.Description)));
             return Result.Failure(ErrorMessages.Admin.LockFailed);
         }
 
-        await RevokeUserSessionsAsync(user, userId, cancellationToken);
-        await InvalidateUserCacheAsync(userId);
-        logger.LogWarning("User '{UserId}' has been locked out by admin '{CallerUserId}'",
+        // @feature audit
+        // Audit first (LogAsync never throws), then revoke; the user cache is evicted even if revocation throws.
+        await auditService.LogAsync(AuditActions.AdminLockUser, userId: callerUserId,
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId, ct: cancellationToken);
+        // @end
+        logger.LogWarning("User '{TargetUserId}' has been locked out by admin '{CallerUserId}'",
             userId, callerUserId);
 
-        // @feature audit
-        await auditService.LogAsync(AuditActions.AdminLockUser, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId, ct: cancellationToken);
-        // @end
+        try
+        {
+            await RevokeUserSessionsAsync(userId);
+        }
+        finally
+        {
+            await InvalidateUserCacheAsync(userId);
+        }
 
         return Result.Success();
     }
@@ -302,7 +381,7 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
@@ -312,7 +391,7 @@ internal class AdminService(
 
         if (!result.Succeeded)
         {
-            logger.LogWarning("SetLockoutEndDateAsync (unlock) failed for user '{UserId}': {Errors}",
+            logger.LogWarning("SetLockoutEndDateAsync (unlock) failed for user '{TargetUserId}': {Errors}",
                 userId, string.Join(", ", result.Errors.Select(e => e.Description)));
             return Result.Failure(ErrorMessages.Admin.UnlockFailed);
         }
@@ -321,12 +400,12 @@ internal class AdminService(
         await userManager.ResetAccessFailedCountAsync(user);
 
         await InvalidateUserCacheAsync(userId);
-        logger.LogInformation("User '{UserId}' has been unlocked by admin '{CallerUserId}'",
+        logger.LogInformation("User '{TargetUserId}' has been unlocked by admin '{CallerUserId}'",
             userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminUnlockUser, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId, ct: cancellationToken);
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId, ct: cancellationToken);
         // @end
 
         return Result.Success();
@@ -348,85 +427,237 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.DeleteSelfAction);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
         }
 
-        var targetRoles = await userManager.GetRolesAsync(user);
-        var lastSuperuserCheckResult = await EnforceLastSuperuserProtectionForDeletionAsync(
-            targetRoles, cancellationToken);
-        if (!lastSuperuserCheckResult.IsSuccess)
+        // @feature file-storage
+        // Captured before the mutation: the entity is detached after a committed delete.
+        var hadAvatar = user.HasAvatar;
+        // @end
+
+        // Lockout invariant: deleting the target may not leave zero platform operators.
+        // The capture is taken inside the transaction but before the mutation, so the
+        // re-check still fires after the target's role assignments are gone.
+        //
+        // Capture, mutation and re-check share one transaction so two concurrent deletions
+        // of the last two platform operators cannot jointly leave zero holders, and a target
+        // that becomes an operator concurrently cannot slip past a stale capture.
+        // Serializable is required: at READ COMMITTED a reader neither blocks on nor sees a
+        // concurrent uncommitted delete of a different row, so both re-checks could still
+        // pass; under serializable isolation Postgres aborts one transaction as transient and
+        // the retrying execution strategy re-runs it, where the fresh capture fails with the
+        // stable error code. The InMemory test provider is not relational and ignores
+        // transactions, hence the provider guard.
+        var deletionResult = Result.Success();
+        var isRetry = false;
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            return lastSuperuserCheckResult;
+            if (isRetry)
+            {
+                // A failed attempt leaves the change tracker dirty (Identity rotated the
+                // tracked user's ConcurrencyStamp and staged row changes that were rolled
+                // back), so retry from a clean tracker and a freshly loaded user.
+                dbContext.ChangeTracker.Clear();
+                var reloaded = await userManager.FindByIdAsync(userId.ToString());
+                if (reloaded is null)
+                {
+                    deletionResult = Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
+                    return;
+                }
+
+                user = reloaded;
+            }
+
+            isRetry = true;
+
+            await using var transaction = dbContext.Database.IsRelational()
+                ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+                : await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            var operatorCapture = await platformOperatorGuard.CaptureForUserDeletionAsync(userId,
+                ErrorMessages.Admin.LastPlatformOperatorCannotDelete, cancellationToken);
+            if (operatorCapture.IsFailure)
+            {
+                deletionResult = operatorCapture;
+                return;
+            }
+
+            var result = await userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+            {
+                logger.LogWarning("DeleteAsync failed for user '{TargetUserId}': {Errors}",
+                    userId, string.Join(", ", result.Errors.Select(e => e.Description)));
+                deletionResult = Result.Failure(ErrorMessages.Admin.DeleteFailed);
+                return;
+            }
+
+            deletionResult = await platformOperatorGuard.RecheckAsync(operatorCapture.Value, cancellationToken);
+            if (deletionResult.IsFailure)
+            {
+                return;
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        });
+
+        if (deletionResult.IsFailure)
+        {
+            return deletionResult;
         }
 
-        await RevokeUserSessionsAsync(user, userId, cancellationToken);
+        // Side effects run only after a committed delete: on rollback the surviving user
+        // must keep their sessions and avatar. Refresh tokens cascade-delete with the user
+        // row, and stamp validation fails closed for a missing user, so evicting the cached
+        // security stamp is all that is needed to kill in-flight access tokens. Rotating
+        // the stamp via UserManager would issue an update against the deleted row, leaving
+        // a poisoned change tracker entry that silently breaks the audit write below.
+        await hybridCache.RemoveAsync(CacheKeys.SecurityStamp(userId), cancellationToken);
 
         // @feature file-storage
-        // Clean up avatar from storage if present (best-effort - don't block account deletion)
-        if (user.HasAvatar)
+        // Clean up avatar from storage if present (best-effort, never blocks the response)
+        if (hadAvatar)
         {
             var avatarDeleteResult = await fileStorageService.DeleteAsync($"avatars/{userId}.webp", cancellationToken);
             if (!avatarDeleteResult.IsSuccess)
             {
-                logger.LogWarning("Failed to delete avatar for user {UserId} during admin deletion: {Error}",
+                logger.LogWarning("Failed to delete avatar for user {TargetUserId} during admin deletion: {Error}",
                     userId, avatarDeleteResult.Error);
             }
         }
         // @end
 
-        var result = await userManager.DeleteAsync(user);
-
-        if (!result.Succeeded)
-        {
-            logger.LogWarning("DeleteAsync failed for user '{UserId}': {Errors}",
-                userId, string.Join(", ", result.Errors.Select(e => e.Description)));
-            return Result.Failure(ErrorMessages.Admin.DeleteFailed);
-        }
-
         await InvalidateUserCacheAsync(userId);
-        logger.LogWarning("User '{UserId}' has been deleted by admin '{CallerUserId}'",
+        logger.LogWarning("User '{TargetUserId}' has been deleted by admin '{CallerUserId}'",
             userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminDeleteUser, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId, ct: cancellationToken);
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId, ct: cancellationToken);
         // @end
 
         return Result.Success();
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdminRoleOutput>> GetRolesAsync(
+    public async Task<IReadOnlyList<AdminRoleOutput>> GetRolesAsync(Guid callerUserId,
         CancellationToken cancellationToken = default)
     {
-        var roles = await roleManager.Roles
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
+        var caller = await roleAuthorityResolver.ResolveAsync(callerUserId, tenantContext.Current, cancellationToken);
+        var catalog = await RoleCatalogReader.LoadAsync(dbContext, cancellationToken);
 
-        var roleCounts = await dbContext.UserRoles
-            .GroupBy(ur => ur.RoleId)
-            .Select(g => new { RoleId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.RoleId, x => x.Count, cancellationToken);
+        // Reported like every other reader: only the permissions each role effectively grants. The
+        // flags come from the same pure rule as the role detail, so the two always agree.
+        return catalog
+            .Select(entry =>
+            {
+                var role = entry.Role;
+                var decision = RoleManageAuthority.Evaluate(caller, role, entry.AuthorityPermissions);
 
-        var roleClaims = (await dbContext.RoleClaims
-                .Where(rc => rc.ClaimType == AppPermissions.ClaimType)
-                .Select(rc => new { rc.RoleId, rc.ClaimValue })
-                .ToListAsync(cancellationToken))
-            .GroupBy(rc => rc.RoleId)
-            .ToDictionary(g => g.Key, g => g.Select(c => c.ClaimValue!).ToList());
-
-        return roles
-            .Select(role => new AdminRoleOutput(
-                role.Id,
-                role.Name ?? string.Empty,
-                role.Description,
-                AppRoles.All.Contains(role.Name ?? string.Empty),
-                roleCounts.GetValueOrDefault(role.Id),
-                roleClaims.GetValueOrDefault(role.Id, [])))
+                return new AdminRoleOutput(
+                    role.Id,
+                    role.Name ?? string.Empty,
+                    role.Description,
+                    role.IsSystem,
+                    entry.UserCount,
+                    entry.Permissions,
+                    role.Rank,
+                    role.Scope,
+                    RoleAuthorityRules.IsPlatformOperatorRole(role.Scope, role.GrantsAllPermissions),
+                    decision.CanManage,
+                    decision.CanEditDescription,
+                    decision.HeldByCaller,
+                    decision.LockReason,
+                    decision.MissingPermissions);
+            })
             .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<UserRoleAssignmentOutput>> GetUserRoleAssignmentAsync(Guid callerUserId, Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Result<UserRoleAssignmentOutput>.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
+        }
+
+        // Both authorities come from the resolver in the current tenant scope, the same inputs the
+        // mutations read, so every flag below is what the matching mutation then decides. A scope the
+        // resolver does not resolve yields empty authorities: no roles shown, everything locked.
+        var scope = tenantContext.Current;
+        var caller = await roleAuthorityResolver.ResolveAsync(callerUserId, scope, cancellationToken);
+        var target = await roleAuthorityResolver.ResolveAsync(userId, scope, cancellationToken);
+        var catalog = await RoleCatalogReader.LoadAsync(dbContext, cancellationToken);
+
+        var isSelf = callerUserId == userId;
+        var relation = UserAssignmentAuthority.Relate(isSelf, caller, target);
+        var outranks = relation == UserHierarchyRelation.CallerOutranks;
+        var canAssignRoles = PermissionEvaluator.HoldsAll(caller.Permissions, [AppPermissions.Users.AssignRoles]);
+        // Missing permissions name the role's permissions, which only roles.view holders may list
+        var canViewRoles = PermissionEvaluator.HoldsAll(caller.Permissions, [AppPermissions.Roles.View]);
+
+        // Matched by role id against the resolved authority, never by name, so a role that shares a
+        // name with a held one is never reported as held
+        var heldRoleIds = target.RoleIds.ToHashSet();
+
+        var callerHighestRoles = HighestRoles(caller);
+        var targetHighestRoles = HighestRoles(target);
+
+        var currentRoles = catalog
+            .Where(entry => heldRoleIds.Contains(entry.Role.Id))
+            .Select(entry =>
+            {
+                var role = entry.Role;
+                var decision = UserAssignmentAuthority.EvaluateRemove(caller, target, isSelf, role.Rank);
+                return new AssignedRoleOutput(role.Id, role.Name ?? string.Empty, role.Rank, role.Scope,
+                    role.IsSystem, decision.Allowed, decision.LockReason);
+            })
+            .ToList();
+
+        IReadOnlyList<AssignableRoleOutput> assignableRoles = canAssignRoles
+            ? catalog
+                .Where(entry => !heldRoleIds.Contains(entry.Role.Id))
+                .Select(entry =>
+                {
+                    var role = entry.Role;
+                    var decision = UserAssignmentAuthority.EvaluateAssign(caller, target, isSelf, role.Rank,
+                        entry.AuthorityPermissions, user.EmailConfirmed, canViewRoles);
+                    return new AssignableRoleOutput(role.Id, role.Name ?? string.Empty, role.Rank, role.Scope,
+                        role.IsSystem, decision.Allowed, decision.LockReason, decision.MissingPermissions);
+                })
+                .ToList()
+            : [];
+
+        return Result<UserRoleAssignmentOutput>.Success(new UserRoleAssignmentOutput(
+            relation,
+            caller.HierarchyRank,
+            target.HierarchyRank,
+            callerHighestRoles,
+            targetHighestRoles,
+            outranks && PermissionEvaluator.HoldsAll(caller.Permissions, [AppPermissions.Users.Manage]),
+            outranks && canAssignRoles,
+            outranks && PermissionEvaluator.HoldsAll(caller.Permissions, [AppPermissions.Users.ManageTwoFactor]),
+            // The rule GetUserAuditTrailAsync applies
+            isSelf || outranks,
+            currentRoles,
+            assignableRoles));
+
+        // The roles held at the authority's rank, by id like every other match here. An empty
+        // authority holds no roles, so it names none.
+        List<RoleReferenceOutput> HighestRoles(UserAuthority authority)
+        {
+            var roleIds = authority.RoleIds.ToHashSet();
+            return catalog
+                .Where(entry => roleIds.Contains(entry.Role.Id) && entry.Role.Rank == authority.HierarchyRank)
+                .Select(entry => new RoleReferenceOutput(entry.Role.Id, entry.Role.Name ?? string.Empty))
+                .OrderBy(role => role.Name, StringComparer.Ordinal)
+                .ToList();
+        }
     }
 
     /// <inheritdoc />
@@ -440,7 +671,7 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
@@ -456,18 +687,18 @@ internal class AdminService(
 
         if (!confirmResult.Succeeded)
         {
-            logger.LogWarning("ConfirmEmailAsync failed for user '{UserId}': {Errors}",
+            logger.LogWarning("ConfirmEmailAsync failed for user '{TargetUserId}': {Errors}",
                 userId, string.Join(", ", confirmResult.Errors.Select(e => e.Description)));
             return Result.Failure(ErrorMessages.Admin.EmailVerificationFailed);
         }
 
         await InvalidateUserCacheAsync(userId);
-        logger.LogInformation("Email for user '{UserId}' manually verified by admin '{CallerUserId}'",
+        logger.LogInformation("Email for user '{TargetUserId}' manually verified by admin '{CallerUserId}'",
             userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminVerifyEmail, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId, ct: cancellationToken);
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId, ct: cancellationToken);
         // @end
 
         return Result.Success();
@@ -484,7 +715,7 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
@@ -498,12 +729,12 @@ internal class AdminService(
         var model = new AdminResetPasswordModel(resetUrl, _emailTokenOptions.Lifetime.ToHumanReadable());
         await templatedEmailSender.SendSafeAsync(EmailTemplateNames.AdminResetPassword, model, email, cancellationToken);
 
-        logger.LogInformation("Password reset email sent for user '{UserId}' by admin '{CallerUserId}'",
+        logger.LogInformation("Password reset email sent for user '{TargetUserId}' by admin '{CallerUserId}'",
             userId, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminSendPasswordReset, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId, ct: cancellationToken);
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId, ct: cancellationToken);
         // @end
 
         return Result.Success();
@@ -526,7 +757,7 @@ internal class AdminService(
             return Result.Failure(ErrorMessages.Admin.DisableTwoFactorSelfAction);
         }
 
-        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user);
+        var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
         if (!hierarchyResult.IsSuccess)
         {
             return hierarchyResult;
@@ -540,26 +771,46 @@ internal class AdminService(
         var disableResult = await userManager.SetTwoFactorEnabledAsync(user, false);
         if (!disableResult.Succeeded)
         {
-            logger.LogWarning("SetTwoFactorEnabledAsync (disable) failed for user '{UserId}': {Errors}",
+            logger.LogWarning("SetTwoFactorEnabledAsync (disable) failed for user '{TargetUserId}': {Errors}",
                 userId, string.Join(", ", disableResult.Errors.Select(e => e.Description)));
             return Result.Failure(ErrorMessages.Admin.DisableTwoFactorFailed);
         }
-
-        await userManager.ResetAuthenticatorKeyAsync(user);
-        await RevokeUserSessionsAsync(user, userId, cancellationToken);
-        await InvalidateUserCacheAsync(userId);
-        logger.LogWarning("Two-factor authentication disabled for user '{UserId}' by admin '{CallerUserId}'",
-            userId, callerUserId);
 
         // @feature audit
         var metadata = reason is not null
             ? JsonSerializer.Serialize(new { reason })
             : null;
 
+        // Audit first (LogAsync never throws). 2FA is already disabled at this point, so sessions are revoked and
+        // the user cache evicted even if the authenticator reset (UserManager, cancellable) or revocation throws.
         await auditService.LogAsync(AuditActions.AdminDisableTwoFactor, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: userId,
+            targetEntityType: AuditTargetTypes.User, targetEntityId: userId,
             metadata: metadata, ct: cancellationToken);
         // @end
+        logger.LogWarning("Two-factor authentication disabled for user '{TargetUserId}' by admin '{CallerUserId}'",
+            userId, callerUserId);
+
+        try
+        {
+            await userManager.ResetAuthenticatorKeyAsync(user);
+        }
+        catch (Exception ex)
+        {
+            // Log before the finally: if the revocation throws too, its exception replaces this one.
+            logger.LogError(ex, "Authenticator reset failed for user '{TargetUserId}' during admin 2FA disable", userId);
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                await RevokeUserSessionsAsync(userId);
+            }
+            finally
+            {
+                await InvalidateUserCacheAsync(userId);
+            }
+        }
 
         var email = user.Email ?? user.UserName ?? string.Empty;
         var model = new AdminDisableTwoFactorModel(user.UserName ?? email, reason);
@@ -567,8 +818,8 @@ internal class AdminService(
 
         return Result.Success();
     }
-    // @end
 
+    // @end
     /// <inheritdoc />
     public async Task<Result<Guid>> CreateUserAsync(Guid callerUserId, CreateUserInput input,
         CancellationToken cancellationToken = default)
@@ -594,15 +845,15 @@ internal class AdminService(
         var createResult = await userManager.CreateAsync(user, tempPassword);
         if (!createResult.Succeeded)
         {
-            logger.LogWarning("CreateAsync failed for admin-created user '{Email}': {Errors}",
-                input.Email, string.Join(", ", createResult.Errors.Select(e => e.Description)));
+            logger.LogWarning("CreateAsync failed for admin-created user '{MaskedEmail}': {ErrorCodes}",
+                PiiMasker.MaskEmail(input.Email), string.Join(", ", createResult.Errors.Select(e => e.Code)));
             return Result<Guid>.Failure(ErrorMessages.Admin.CreateUserFailed);
         }
 
         var roleResult = await userManager.AddToRoleAsync(user, AppRoles.User);
         if (!roleResult.Succeeded)
         {
-            logger.LogWarning("User '{UserId}' created but default role assignment failed", user.Id);
+            logger.LogWarning("User '{TargetUserId}' created but default role assignment failed", user.Id);
         }
 
         // Send invitation email with password reset link
@@ -613,136 +864,83 @@ internal class AdminService(
         var invitationModel = new InvitationModel(setPasswordUrl, _emailTokenOptions.Lifetime.ToHumanReadable());
         await templatedEmailSender.SendSafeAsync(EmailTemplateNames.Invitation, invitationModel, input.Email, cancellationToken);
 
-        logger.LogInformation("User '{UserId}' created via admin invitation for email '{Email}' by admin '{CallerUserId}'",
-            user.Id, input.Email, callerUserId);
+        logger.LogInformation("User '{TargetUserId}' created via admin invitation by admin '{CallerUserId}'",
+            user.Id, callerUserId);
 
         // @feature audit
         await auditService.LogAsync(AuditActions.AdminCreateUser, userId: callerUserId,
-            targetEntityType: "User", targetEntityId: user.Id, ct: cancellationToken);
+            targetEntityType: AuditTargetTypes.User, targetEntityId: user.Id, ct: cancellationToken);
         // @end
 
         return Result<Guid>.Success(user.Id);
     }
 
-    /// <summary>
-    /// Verifies that the caller has a strictly higher role rank than the target user.
-    /// Returns <see cref="Result.Failure(Error)"/> if the hierarchy check fails.
-    /// </summary>
-    private async Task<Result> EnforceHierarchyAsync(Guid callerUserId, ApplicationUser targetUser)
+    /// <inheritdoc />
+    public async Task<Result<AuditEventListOutput>> GetUserAuditTrailAsync(Guid callerUserId, Guid userId,
+        int pageNumber, int pageSize, CancellationToken cancellationToken = default)
     {
-        var callerRoles = await GetUserRolesAsync(callerUserId);
-        var targetRoles = await userManager.GetRolesAsync(targetUser);
-
-        var callerRank = AppRoles.GetHighestRank(callerRoles);
-        var targetRank = AppRoles.GetHighestRank(targetRoles);
-
-        if (callerRank <= targetRank)
+        // Existence is always checked first, so ids of deleted users or other entities never
+        // return events, not even to the caller themselves.
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
         {
-            return Result.Failure(ErrorMessages.Admin.HierarchyInsufficient);
+            return Result<AuditEventListOutput>.Failure(ErrorMessages.Admin.UserNotFound, ErrorType.NotFound);
         }
 
-        return Result.Success();
+        if (userId != callerUserId)
+        {
+            var hierarchyResult = await EnforceHierarchyAsync(callerUserId, user, cancellationToken);
+            if (hierarchyResult.IsFailure)
+            {
+                // Reading is not a mutation: a caller who does not outrank the target is denied
+                // access (403) rather than rejected as an invalid request.
+                return Result<AuditEventListOutput>.Failure(ErrorMessages.Admin.HierarchyInsufficient,
+                    ErrorType.Forbidden);
+            }
+        }
+
+        var events = await auditService.GetUserAuditEventsAsync(userId, pageNumber, pageSize, cancellationToken);
+        return Result<AuditEventListOutput>.Success(events);
     }
 
     /// <summary>
-    /// Prevents removal of the Superuser role if the target user is the last Superuser.
+    /// Verifies that the caller has a strictly higher role rank than the target user
+    /// (<see cref="UserAssignmentAuthority.EvaluateHierarchy"/>). Both authorities come from
+    /// <see cref="IRoleAuthorityResolver"/> in the current tenant scope, so roles are matched by id
+    /// and never by name. On success the result carries the caller's authority so the rank and
+    /// escalation gates at the call sites do not have to resolve it again.
     /// </summary>
-    private async Task<Result> EnforceLastSuperuserProtectionAsync(Guid userId, string role,
+    private async Task<Result<UserAuthority>> EnforceHierarchyAsync(Guid callerUserId, ApplicationUser targetUser,
         CancellationToken cancellationToken)
     {
-        if (role is not AppRoles.Superuser)
+        var scope = tenantContext.Current;
+        var callerAuthority = await roleAuthorityResolver.ResolveAsync(callerUserId, scope, cancellationToken);
+        var targetAuthority = await roleAuthorityResolver.ResolveAsync(targetUser.Id, scope, cancellationToken);
+
+        if (UserAssignmentAuthority.EvaluateHierarchy(callerAuthority, targetAuthority) is not null)
         {
-            return Result.Success();
+            return Result<UserAuthority>.Failure(ErrorMessages.Admin.HierarchyInsufficient);
         }
 
-        var roleEntity = await roleManager.FindByNameAsync(role);
-        if (roleEntity is null)
-        {
-            return Result.Success();
-        }
-
-        var usersInRoleCount = await dbContext.UserRoles
-            .CountAsync(ur => ur.RoleId == roleEntity.Id, cancellationToken);
-
-        if (usersInRoleCount <= 1)
-        {
-            return Result.Failure(ErrorMessages.Admin.LastRoleHolder);
-        }
-
-        return Result.Success();
+        return Result<UserAuthority>.Success(callerAuthority);
     }
 
     /// <summary>
-    /// Prevents deletion of a user if they are the last Superuser.
+    /// Verifies that the caller holds everything the target role grants
+    /// (<see cref="UserAssignmentAuthority.EvaluateEscalation"/>). A platform-operator role
+    /// carries no stored permission claims, so assigning it hands out wildcard access; the
+    /// caller must therefore hold the wildcard themselves. For other roles the permissions their
+    /// stored claims effectively grant are required (platform-scope permissions on a tenant-scope
+    /// role and unknown values grant nothing, so they are not required); roles granting nothing
+    /// are allowed unconditionally.
     /// </summary>
-    private async Task<Result> EnforceLastSuperuserProtectionForDeletionAsync(
-        IList<string> targetRoles, CancellationToken cancellationToken)
+    private async Task<Result> EnforceRolePermissionEscalationAsync(ApplicationRole targetRole, UserAuthority caller)
     {
-        foreach (var role in targetRoles.Where(r => r is AppRoles.Superuser))
-        {
-            var roleEntity = await roleManager.FindByNameAsync(role);
-            if (roleEntity is null) continue;
+        var requiredPermissions = await roleManager.GetEffectivePermissionsAsync(targetRole);
 
-            var usersInRoleCount = await dbContext.UserRoles
-                .CountAsync(ur => ur.RoleId == roleEntity.Id, cancellationToken);
-
-            if (usersInRoleCount <= 1)
-            {
-                return Result.Failure(ErrorMessages.Admin.LastSuperuserCannotDelete);
-            }
-        }
-
-        return Result.Success();
-    }
-
-    /// <summary>
-    /// Verifies that the caller holds every permission granted by the target custom role.
-    /// Superuser callers are exempt (implicit all permissions).
-    /// Roles with no permissions are allowed unconditionally.
-    /// </summary>
-    private async Task<Result> EnforceRolePermissionEscalationAsync(string roleName, IList<string> callerRoles)
-    {
-        var targetRole = await roleManager.FindByNameAsync(roleName);
-        if (targetRole is null)
-        {
-            return Result.Success();
-        }
-
-        var targetClaims = await roleManager.GetClaimsAsync(targetRole);
-        var targetPermissions = targetClaims
-            .Where(c => c.Type == AppPermissions.ClaimType)
-            .Select(c => c.Value)
-            .ToList();
-
-        if (targetPermissions.Count == 0)
-        {
-            return Result.Success();
-        }
-
-        if (callerRoles.Contains(AppRoles.Superuser))
-        {
-            return Result.Success();
-        }
-
-        var callerPermissions = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var callerRoleName in callerRoles)
-        {
-            var callerRole = await roleManager.FindByNameAsync(callerRoleName);
-            if (callerRole is null) continue;
-
-            var claims = await roleManager.GetClaimsAsync(callerRole);
-            foreach (var claim in claims.Where(c => c.Type == AppPermissions.ClaimType))
-            {
-                callerPermissions.Add(claim.Value);
-            }
-        }
-
-        if (!targetPermissions.All(callerPermissions.Contains))
-        {
-            return Result.Failure(ErrorMessages.Admin.RoleAssignEscalation, ErrorType.Forbidden);
-        }
-
-        return Result.Success();
+        return UserAssignmentAuthority.EvaluateEscalation(caller, requiredPermissions) is null
+            ? Result.Success()
+            : Result.Failure(ErrorMessages.Admin.RoleAssignEscalation, ErrorType.Forbidden);
     }
 
     /// <summary>
@@ -759,39 +957,11 @@ internal class AdminService(
 
     /// <summary>
     /// Revokes all active refresh tokens for a user and rotates their security stamp,
-    /// forcing re-authentication on all devices.
+    /// forcing re-authentication on all devices. Deliberately not cancellable: the shared revocation always
+    /// rotates the stamp (with retries), even if token invalidation throws or the client disconnects.
     /// </summary>
-    private async Task RevokeUserSessionsAsync(ApplicationUser user, Guid userId,
-        CancellationToken cancellationToken)
-    {
-        var tokens = await dbContext.RefreshTokens
-            .Where(rt => rt.UserId == userId && !rt.IsInvalidated)
-            .ToListAsync(cancellationToken);
-
-        foreach (var token in tokens)
-        {
-            token.IsInvalidated = true;
-        }
-
-        if (tokens.Count > 0)
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-
-        await userManager.UpdateSecurityStampAsync(user);
-        await hybridCache.RemoveAsync(CacheKeys.SecurityStamp(userId), cancellationToken);
-    }
-
-    private async Task<IList<string>> GetUserRolesAsync(Guid userId)
-    {
-        var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null)
-        {
-            return [];
-        }
-
-        return await userManager.GetRolesAsync(user);
-    }
+    private Task RevokeUserSessionsAsync(Guid userId)
+        => dbContext.RevokeUserSessionsAsync(userId, hybridCache, logger);
 
     private async Task<IReadOnlyList<AdminUserOutput>> MapUsersToOutputsAsync(
         IReadOnlyList<ApplicationUser> users, CancellationToken cancellationToken)

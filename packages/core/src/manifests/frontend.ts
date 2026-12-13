@@ -13,8 +13,7 @@ export function registerFrontendManifest(): void {
 			{ path: 'src/frontend/.prettierignore', templated: false },
 			{ path: 'src/frontend/.prettierrc', templated: false },
 			{ path: 'src/frontend/Dockerfile', templated: false },
-			{ path: 'src/frontend/Dockerfile.local', templated: false },
-			{ path: 'src/frontend/README.md', templated: false },
+			{ path: 'src/frontend/README.md', templated: true },
 			{ path: 'src/frontend/components.json', templated: false },
 			{ path: 'src/frontend/eslint.config.js', templated: false },
 			{ path: 'src/frontend/package.json', templated: false },
@@ -27,10 +26,10 @@ export function registerFrontendManifest(): void {
 			{ path: 'src/frontend/src/lib/api/backend-monitor.ts', templated: false },
 			{ path: 'src/frontend/src/lib/api/client.ts', templated: false },
 			{ path: 'src/frontend/src/lib/api/error-handling.test.ts', templated: false },
-			{ path: 'src/frontend/src/lib/api/error-handling.ts', templated: false },
+			{ path: 'src/frontend/src/lib/api/error-handling.ts', templated: true },
 			{ path: 'src/frontend/src/lib/api/index.ts', templated: false },
 			{ path: 'src/frontend/src/lib/api/mutation.test.ts', templated: false },
-			{ path: 'src/frontend/src/lib/api/mutation.ts', templated: false },
+			{ path: 'src/frontend/src/lib/api/mutation.ts', templated: true },
 			{ path: 'src/frontend/src/lib/api/v1.d.ts', templated: true },
 			{ path: 'src/frontend/src/lib/auth/auth.test.ts', templated: true },
 			{ path: 'src/frontend/src/lib/auth/auth.ts', templated: true },
@@ -48,7 +47,6 @@ export function registerFrontendManifest(): void {
 			{ path: 'src/frontend/src/lib/components/admin/JobTable.svelte', templated: true },
 			{ path: 'src/frontend/src/lib/components/admin/OAuthProviderCard.svelte', templated: true },
 			{ path: 'src/frontend/src/lib/components/admin/Pagination.svelte', templated: true },
-			{ path: 'src/frontend/src/lib/components/admin/RoleCardGrid.svelte', templated: true },
 			{ path: 'src/frontend/src/lib/components/admin/RoleDeleteSection.svelte', templated: true },
 			{ path: 'src/frontend/src/lib/components/admin/RoleDetailsCard.svelte', templated: true },
 			{ path: 'src/frontend/src/lib/components/admin/RoleManagement.svelte', templated: true },
@@ -593,8 +591,8 @@ export function registerFrontendManifest(): void {
 			{ path: 'src/frontend/src/lib/utils/ui.ts', templated: false },
 			{ path: 'src/frontend/src/messages/en/core.json', templated: false },
 			{ path: 'src/frontend/src/messages/cs/core.json', templated: false },
-			{ path: 'src/frontend/src/messages/en/dashboard.json', templated: false },
-			{ path: 'src/frontend/src/messages/cs/dashboard.json', templated: false },
+			{ path: 'src/frontend/src/messages/en/dashboard.json', templated: true },
+			{ path: 'src/frontend/src/messages/cs/dashboard.json', templated: true },
 			{ path: 'src/frontend/src/routes/(app)/+layout.server.ts', templated: true },
 			{ path: 'src/frontend/src/routes/(app)/+layout.svelte', templated: true },
 			{ path: 'src/frontend/src/routes/(app)/+page.server.ts', templated: false },
@@ -686,7 +684,29 @@ export function registerFrontendManifest(): void {
 			{ path: 'src/frontend/static/site.webmanifest', templated: false },
 			{ path: 'src/frontend/svelte.config.js', templated: false },
 			{ path: 'src/frontend/tsconfig.json', templated: false },
-			{ path: 'src/frontend/vite.config.ts', templated: false }
+			{ path: 'src/frontend/vite.config.ts', templated: false },
+
+			// Form drafts, radio group, inlang docs, and unit tests
+			{ path: 'src/frontend/project.inlang/README.md', templated: false },
+			{ path: 'src/frontend/src/inlang-settings.test.ts', templated: false },
+			{ path: 'src/frontend/src/lib/components/auth/register-draft.ts', templated: true },
+			{ path: 'src/frontend/src/lib/components/ui/alert/alert.test.ts', templated: false },
+			{ path: 'src/frontend/src/lib/components/ui/badge/badge.test.ts', templated: false },
+			{ path: 'src/frontend/src/lib/components/ui/radio-group/index.ts', templated: false },
+			{
+				path: 'src/frontend/src/lib/components/ui/radio-group/radio-group-item.svelte',
+				templated: false
+			},
+			{
+				path: 'src/frontend/src/lib/components/ui/radio-group/radio-group.svelte',
+				templated: false
+			},
+			{ path: 'src/frontend/src/lib/components/ui/sidebar/sidebar.test.ts', templated: false },
+			{ path: 'src/frontend/src/lib/config/routes.test.ts', templated: true },
+			{ path: 'src/frontend/src/lib/utils/audit.test.ts', templated: true },
+			{ path: 'src/frontend/src/lib/utils/form-draft.test.ts', templated: false },
+			{ path: 'src/frontend/src/lib/utils/form-draft.ts', templated: false },
+			{ path: 'src/frontend/src/lib/utils/jobs.test.ts', templated: true }
 		]
 	});
 }

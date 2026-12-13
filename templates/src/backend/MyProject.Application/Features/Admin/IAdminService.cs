@@ -1,4 +1,5 @@
 using MyProject.Application.Features.Admin.Dtos;
+using MyProject.Application.Features.Audit.Dtos;
 using MyProject.Shared;
 
 namespace MyProject.Application.Features.Admin;
@@ -18,10 +19,18 @@ public interface IAdminService
     /// </summary>
     /// <param name="pageNumber">The page number (1-based).</param>
     /// <param name="pageSize">The number of items per page.</param>
-    /// <param name="search">Optional search term to filter by name or email.</param>
+    /// <param name="canViewPii">
+    /// Whether the caller may see PII (<c>users.view_pii</c>). When false, the search matches only
+    /// first and last name and the list is ordered by name, so neither the result count nor the
+    /// order reveals a user's email.
+    /// </param>
+    /// <param name="search">
+    /// Optional search term. Matches first and last name, and the username (the email) only when
+    /// <paramref name="canViewPii"/> is true.
+    /// </param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>A paginated list of users with admin-level details.</returns>
-    Task<AdminUserListOutput> GetUsersAsync(int pageNumber, int pageSize, string? search = null,
+    Task<AdminUserListOutput> GetUsersAsync(int pageNumber, int pageSize, bool canViewPii, string? search = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -33,9 +42,24 @@ public interface IAdminService
     Task<Result<AdminUserOutput>> GetUserByIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets what the caller may do with a user's roles and account: how their ranks compare, the
+    /// roles the user holds (each with whether the caller may remove it and why not) and the roles
+    /// the caller may assign (each with whether and why not). Computed by the same rules
+    /// <see cref="AssignRoleAsync"/> and <see cref="RemoveRoleAsync"/> enforce, over the caller's
+    /// and the user's authority in the current tenant scope.
+    /// </summary>
+    /// <param name="callerUserId">The ID of the user viewing the assignment.</param>
+    /// <param name="userId">The target user ID.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>The role assignment, or a not-found failure when the user does not exist.</returns>
+    Task<Result<UserRoleAssignmentOutput>> GetUserRoleAssignmentAsync(Guid callerUserId, Guid userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Assigns a role to a user. The caller must have a strictly higher role rank than the target user,
-    /// and can only assign roles below their own rank. For custom roles (rank 0), the caller must also
-    /// hold every permission the target role grants — preventing indirect privilege escalation.
+    /// and can only assign roles below their own rank. The caller must also hold every permission the
+    /// role effectively grants, for every role including system roles (whose permission sets can change
+    /// at runtime) - preventing indirect privilege escalation.
     /// </summary>
     /// <param name="callerUserId">The ID of the admin performing the action.</param>
     /// <param name="userId">The target user ID.</param>
@@ -132,9 +156,29 @@ public interface IAdminService
     Task<Result<Guid>> CreateUserAsync(Guid callerUserId, CreateUserInput input, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets all roles with user counts.
+    /// Gets all roles with user counts and what the caller may do with each (the same flags and lock
+    /// reason as the role detail), ordered by rank, highest first, then by name (ordinal).
     /// </summary>
+    /// <param name="callerUserId">The ID of the user viewing the roles.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>A list of roles with the number of users in each.</returns>
-    Task<IReadOnlyList<AdminRoleOutput>> GetRolesAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AdminRoleOutput>> GetRolesAsync(Guid callerUserId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a paginated audit trail for a user: events the user performed and events that
+    /// targeted the user account. Callers may always read their own trail; for anyone else the
+    /// caller must have a strictly higher role rank than the target user.
+    /// </summary>
+    /// <param name="callerUserId">The ID of the user requesting the trail.</param>
+    /// <param name="userId">The ID of the user whose trail to read.</param>
+    /// <param name="pageNumber">The page number (1-based).</param>
+    /// <param name="pageSize">The number of items per page.</param>
+    /// <param name="cancellationToken">A cancellation token.</param>
+    /// <returns>
+    /// The audit events; a not-found failure when the user does not exist (including deleted
+    /// users and ids of other entities); a forbidden failure when the caller does not outrank
+    /// the target.
+    /// </returns>
+    Task<Result<AuditEventListOutput>> GetUserAuditTrailAsync(Guid callerUserId, Guid userId, int pageNumber,
+        int pageSize, CancellationToken cancellationToken = default);
 }

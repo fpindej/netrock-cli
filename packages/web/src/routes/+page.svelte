@@ -119,12 +119,12 @@
 		try {
 			const files: Zippable = {};
 			const rootDir = project.names.kebabCase;
-			const executableAttr = 0o755 << 16;
+			const executableAttr = 0o100755 << 16;
 			for (const file of project.files) {
 				const data = strToU8(file.content);
 				const isExecutable = file.path.endsWith('.sh');
 				files[`${rootDir}/${file.path}`] = isExecutable
-					? [data, { attrs: executableAttr }]
+					? [data, { attrs: executableAttr, os: 3 }]
 					: data;
 			}
 			for (const file of project.binaryFiles) {

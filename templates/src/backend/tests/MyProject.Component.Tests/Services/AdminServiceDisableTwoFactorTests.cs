@@ -1,9 +1,11 @@
 // @feature 2fa
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.Caching.Hybrid;
+using MyProject.Application.Caching.Constants;
 using MyProject.Application.Features.Audit;
 using MyProject.Application.Features.Email;
 using MyProject.Application.Features.Email.Models;
@@ -19,6 +21,8 @@ using MyProject.Infrastructure.Features.Authentication.Services;
 using MyProject.Infrastructure.Features.Email.Options;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Shared;
+using MyProject.Infrastructure.Identity.Services;
+using MyProject.Infrastructure.Tenancy;
 
 namespace MyProject.Component.Tests.Services;
 
@@ -49,7 +53,7 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
         {
             Jwt = new AuthenticationOptions.JwtOptions
             {
-                Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+                Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
                 Issuer = "test-issuer",
                 Audience = "test-audience"
             }
@@ -66,12 +70,16 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
         _sut = new AdminService(
             _userManager, _roleManager, _dbContext, _hybridCache, _timeProvider,
             _templatedEmailSender, emailTokenService, _auditService,
+            new RoleAuthorityResolver(_dbContext), new TenantContext(),
+            new PlatformOperatorGuard(_dbContext),
             fileStorageService, authOptions, emailOptions, logger);
         // @end
         // @feature !file-storage
         _sut = new AdminService(
             _userManager, _roleManager, _dbContext, _hybridCache, _timeProvider,
             _templatedEmailSender, emailTokenService, _auditService,
+            new RoleAuthorityResolver(_dbContext), new TenantContext(),
+            new PlatformOperatorGuard(_dbContext),
             authOptions, emailOptions, logger);
         // @end
     }
@@ -82,12 +90,9 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
         _userManager.Dispose();
     }
 
-    private ApplicationUser SetupCallerAsAdmin()
+    private void SetupCallerAsAdmin()
     {
-        var caller = new ApplicationUser { Id = _callerId, UserName = "admin@test.com" };
-        _userManager.FindByIdAsync(_callerId.ToString()).Returns(caller);
-        _userManager.GetRolesAsync(caller).Returns(new List<string> { AppRoles.Admin });
-        return caller;
+        TestRoles.SeedAssigned(_dbContext, _callerId, AppRoles.Admin);
     }
 
     private ApplicationUser SetupTargetAsUser(bool twoFactorEnabled = true)
@@ -101,8 +106,8 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
             TwoFactorEnabled = twoFactorEnabled
         };
         _userManager.FindByIdAsync(_targetId.ToString()).Returns(target);
-        _userManager.GetRolesAsync(target).Returns(new List<string> { AppRoles.User });
         _userManager.GetTwoFactorEnabledAsync(target).Returns(twoFactorEnabled);
+        TestRoles.SeedAssigned(_dbContext, _targetId, AppRoles.User);
         return target;
     }
 
@@ -202,12 +207,17 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
     {
         SetupCallerAsAdmin();
         var target = SetupTargetAsUser();
+        target.SecurityStamp = "original-stamp";
+        _dbContext.Users.Add(target);
+        await _dbContext.SaveChangesAsync();
         _userManager.SetTwoFactorEnabledAsync(target, false).Returns(IdentityResult.Success);
         _userManager.ResetAuthenticatorKeyAsync(target).Returns(IdentityResult.Success);
 
         await _sut.DisableTwoFactorAsync(_callerId, _targetId, null);
 
-        await _userManager.Received(1).UpdateSecurityStampAsync(target);
+        var stored = await _dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == _targetId);
+        Assert.NotEqual("original-stamp", stored.SecurityStamp);
+        await _hybridCache.Received(1).RemoveAsync(CacheKeys.SecurityStamp(_targetId), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -249,14 +259,12 @@ public class AdminServiceDisableTwoFactorTests : IDisposable
     [Fact]
     public async Task DisableTwoFactor_InsufficientHierarchy_ReturnsFailure()
     {
-        // Caller is User (rank 1), target is Admin (rank 2)
-        var caller = new ApplicationUser { Id = _callerId, UserName = "user@test.com" };
-        _userManager.FindByIdAsync(_callerId.ToString()).Returns(caller);
-        _userManager.GetRolesAsync(caller).Returns(new List<string> { AppRoles.User });
+        // Caller is User (rank 100), target is Admin (rank 200)
+        TestRoles.SeedAssigned(_dbContext, _callerId, AppRoles.User);
 
         var target = new ApplicationUser { Id = _targetId, UserName = "admin@test.com" };
         _userManager.FindByIdAsync(_targetId.ToString()).Returns(target);
-        _userManager.GetRolesAsync(target).Returns(new List<string> { AppRoles.Admin });
+        TestRoles.SeedAssigned(_dbContext, _targetId, AppRoles.Admin);
 
         var result = await _sut.DisableTwoFactorAsync(_callerId, _targetId, null);
 

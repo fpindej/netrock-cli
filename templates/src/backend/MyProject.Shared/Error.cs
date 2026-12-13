@@ -13,9 +13,13 @@ namespace MyProject.Shared;
 /// <para>
 /// Codes are snake_case and derived from the declaring location: <c>{NestedClass}_{FieldName}</c>
 /// (for example <c>ErrorMessages.ExternalAuth.StateExpired</c> is <c>external_auth_state_expired</c>).
+/// The exception is a constant renamed after its code shipped: it keeps the shipped wire code, and
+/// the rename is listed in <c>ErrorMessagesTests.FrozenRenamedCodes</c>.
 /// Treat codes as a public contract - renaming one is a breaking change for API consumers.
 /// </para>
-/// <para>Pattern documented in .claude/skills/backend-conventions/SKILL.md.</para>
+// @feature claude
+/// <para>Pattern documented in .claude/rules/backend.md.</para>
+// @end
 /// </remarks>
 /// <param name="Code">The stable, snake_case, machine-readable identifier of the error condition.</param>
 /// <param name="Message">The human-readable, client-facing description of the error.</param>

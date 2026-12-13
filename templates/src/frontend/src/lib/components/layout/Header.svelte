@@ -13,19 +13,12 @@
 	import * as m from '$lib/paraglide/messages';
 	// @feature auth
 	import type { User } from '$lib/types';
-	// @end
 
 	interface Props {
-		// @feature auth
 		user: User | null | undefined;
-		// @end
 	}
 
-	// @feature auth
 	let { user }: Props = $props();
-	// @end
-	// @feature !auth
-	let {}: Props = $props();
 	// @end
 </script>
 

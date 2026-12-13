@@ -91,6 +91,26 @@ export function registerEmailManifest(): void {
 			{
 				path: 'src/backend/tests/MyProject.Component.Tests/Validation/EmailOptionsValidationTests.cs',
 				templated: false
+			},
+
+			// Email template member access
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Email/Services/AllowListMemberAccessStrategy.cs',
+				templated: false
+			},
+
+			// Tests - Email
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Fixtures/CapturingLogger.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/AllowListMemberAccessStrategyTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/NoOpEmailServiceTests.cs',
+				templated: false
 			}
 		]
 	});

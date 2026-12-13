@@ -8,9 +8,10 @@ import type {
 import type { FeatureId } from '../features/types.js';
 import { getManifests } from '../features/manifest.js';
 import { featureDefinitions } from '../features/definitions.js';
-import { processTemplate } from './processor.js';
+import { processTemplate, removeDanglingJsonCommas } from './processor.js';
 import { deriveNames, substituteNamespace, substitutePathNamespace } from './naming.js';
 import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
+import { resolvePorts, substitutePlaceholders, DEFAULT_SUPERUSER } from './placeholders.js';
 
 /**
  * Generates a complete project from templates and configuration.
@@ -20,7 +21,7 @@ import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
  * 2. Collects template files for enabled features (text and binary separately)
  * 3. Processes conditional `@feature` markers in templated text files
  * 4. Substitutes the project namespace in content and paths
- * 5. Replaces secret placeholders with generated values
+ * 5. Replaces port, slug, secret and superuser placeholders
  * 6. Passes binary files through with path substitution only
  * 7. Returns the complete set of generated files
  *
@@ -30,6 +31,8 @@ import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
  */
 export function generateProject(config: GeneratorConfig, source: TemplateSource): GeneratedProject {
 	const names = deriveNames(config.projectName);
+	const ports = resolvePorts(config.basePort);
+	const superuser = config.superuser ?? DEFAULT_SUPERUSER;
 	const secrets = {
 		jwtSecret: generateJwtSecret(),
 		encryptionKey: generateEncryptionKey()
@@ -62,17 +65,13 @@ export function generateProject(config: GeneratorConfig, source: TemplateSource)
 
 		// Process conditional markers if this is a templated file
 		let content = templated ? processTemplate(rawContent, enabledTags) : rawContent;
+		if (templated && path.endsWith('.json')) content = removeDanglingJsonCommas(content);
 
 		// Substitute namespace placeholders
 		content = substituteNamespace(content, names);
 
-		// Substitute secret and config placeholders
-		content = content
-			.replaceAll('{INIT_JWT_SECRET}', secrets.jwtSecret)
-			.replaceAll('{INIT_ENCRYPTION_KEY}', secrets.encryptionKey)
-			.replaceAll('{INIT_PROJECT_SLUG}', names.kebabCase)
-			.replaceAll('{INIT_FRONTEND_PORT}', '5173')
-			.replaceAll('{INIT_API_PORT}', '5175');
+		// Substitute ports, slug, secrets and the dev superuser, like netrock's init
+		content = substitutePlaceholders(content, { names, ports, secrets, superuser });
 
 		// Skip files that become empty after template processing
 		if (templated && content.trim() === '') continue;
@@ -96,6 +95,7 @@ export function generateProject(config: GeneratorConfig, source: TemplateSource)
 		files,
 		binaryFiles,
 		names,
+		ports,
 		secrets,
 		summary: {
 			totalFiles: files.length + binaryFiles.length,
@@ -168,8 +168,45 @@ function collectFiles(
 		}
 	}
 
-	return {
-		textFiles: [...textMap.entries()].map(([path, templated]) => ({ path, templated })),
-		binaryPaths: [...binarySet]
+	// A file inside a .NET project folder ships only together with that project's .csproj
+	const projectDirs = getProjectDirs(manifests);
+	const included = new Set<string>([...textMap.keys(), ...binarySet]);
+	const shipsWithProject = (path: string): boolean => {
+		const dir = owningProjectDir(path, projectDirs);
+		return (
+			dir === undefined ||
+			[...included].some(
+				(p) => p.startsWith(dir) && p.endsWith('.csproj') && !p.slice(dir.length).includes('/')
+			)
+		);
 	};
+
+	return {
+		textFiles: [...textMap.entries()]
+			.filter(([path]) => shipsWithProject(path))
+			.map(([path, templated]) => ({ path, templated })),
+		binaryPaths: [...binarySet].filter(shipsWithProject)
+	};
+}
+
+/** Folders (with trailing slash) that hold a `.csproj` in any manifest. */
+function getProjectDirs(manifests: ReturnType<typeof getManifests>): string[] {
+	const dirs = new Set<string>();
+	for (const manifest of manifests.values()) {
+		for (const entry of manifest.files) {
+			if (entry.path.endsWith('.csproj')) {
+				dirs.add(entry.path.slice(0, entry.path.lastIndexOf('/') + 1));
+			}
+		}
+	}
+	return [...dirs];
+}
+
+/** The deepest project folder that contains the path, if any. */
+function owningProjectDir(path: string, projectDirs: string[]): string | undefined {
+	let best: string | undefined;
+	for (const dir of projectDirs) {
+		if (path.startsWith(dir) && (best === undefined || dir.length > best.length)) best = dir;
+	}
+	return best;
 }

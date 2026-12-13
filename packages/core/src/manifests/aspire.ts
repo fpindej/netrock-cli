@@ -16,7 +16,10 @@ export function registerAspireManifest(): void {
 
 			// HealthProbe
 			{ path: 'src/backend/HealthProbe/HealthProbe.csproj', templated: false },
-			{ path: 'src/backend/HealthProbe/Program.cs', templated: false }
+			{ path: 'src/backend/HealthProbe/Program.cs', templated: false },
+
+			// Aspire CLI config
+			{ path: 'src/backend/MyProject.AppHost/aspire.config.json', templated: false }
 		]
 	});
 }

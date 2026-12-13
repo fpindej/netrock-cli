@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -40,6 +41,7 @@ public class AuthenticationServiceTests : IDisposable
     // @end
     private readonly MyProjectDbContext _dbContext;
     private readonly ITokenSessionService _tokenSessionService;
+    private readonly FailNextEmailTokenSaveInterceptor _emailTokenSaveFailure = new();
     private readonly AuthenticationService _sut;
 
     public AuthenticationServiceTests()
@@ -52,13 +54,13 @@ public class AuthenticationServiceTests : IDisposable
         _userContext = Substitute.For<IUserContext>();
         _hybridCache = Substitute.For<HybridCache>();
         _templatedEmailSender = Substitute.For<ITemplatedEmailSender>();
-        _dbContext = TestDbContextFactory.Create();
+        _dbContext = TestDbContextFactory.Create(interceptors: _emailTokenSaveFailure);
 
         var authOptions = Options.Create(new AuthenticationOptions
         {
             Jwt = new AuthenticationOptions.JwtOptions
             {
-                Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+                Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
                 Issuer = "test-issuer",
                 Audience = "test-audience",
                 AccessTokenLifetime = TimeSpan.FromMinutes(10),
@@ -83,8 +85,8 @@ public class AuthenticationServiceTests : IDisposable
         // @end
 
         _tokenSessionService = new TokenSessionService(
-            _tokenProvider, _timeProvider, _cookieService, _userManager, _hybridCache,
-            authOptions, _dbContext);
+            _tokenProvider, _timeProvider, _cookieService, _hybridCache,
+            authOptions, _dbContext, Substitute.For<ILogger<TokenSessionService>>());
 
         _sut = new AuthenticationService(
             _userManager,
@@ -114,7 +116,9 @@ public class AuthenticationServiceTests : IDisposable
     private ApplicationUser CreateTestUser(Guid? id = null, string? userName = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
-        UserName = userName ?? "test@example.com"
+        UserName = userName ?? "test@example.com",
+        // Password-based accounts carry a hash; passwordless (external-only) users are created explicitly
+        PasswordHash = "hashed-password"
     };
 
     private void SetupSuccessfulLogin(ApplicationUser user, string password = "password123")
@@ -242,6 +246,56 @@ public class AuthenticationServiceTests : IDisposable
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorMessages.Auth.LoginInvalidCredentials, result.Error);
         Assert.Equal(ErrorType.Unauthorized, result.ErrorType);
+    }
+    // @feature audit
+
+    [Fact]
+    public async Task Login_InvalidUser_MasksAttemptedEmailInAuditMetadata()
+    {
+        _userManager.FindByNameAsync("unknown@example.com").Returns((ApplicationUser?)null);
+
+        await _sut.Login("unknown@example.com", "password123");
+
+        await _auditService.Received(1).LogAsync(
+            AuditActions.LoginFailure,
+            userId: Arg.Any<Guid?>(),
+            targetEntityType: Arg.Any<string?>(),
+            targetEntityId: Arg.Any<Guid?>(),
+            metadata: Arg.Is<string?>(m =>
+                m != null && m.Contains("u***@e***.com") && !m.Contains("unknown@example.com")),
+            ct: Arg.Any<CancellationToken>());
+    }
+    // @end
+
+    [Fact]
+    public async Task Login_ExternalOnlyAccount_ReturnsSameGenericFailure()
+    {
+        // Passwordless (OAuth-only) accounts must be indistinguishable from unknown accounts
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "external@example.com",
+            PasswordHash = null
+        };
+        _userManager.FindByNameAsync("external@example.com").Returns(user);
+
+        var result = await _sut.Login("external@example.com", "password123");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorMessages.Auth.LoginInvalidCredentials, result.Error);
+        Assert.Equal(ErrorType.Unauthorized, result.ErrorType);
+        // The password sign-in pipeline is never entered for passwordless accounts
+        await _signInManager.DidNotReceive().CheckPasswordSignInAsync(
+            Arg.Any<ApplicationUser>(), Arg.Any<string>(), Arg.Any<bool>());
+        // @feature audit
+        await _auditService.Received(1).LogAsync(
+            AuditActions.LoginFailure,
+            userId: user.Id,
+            targetEntityType: Arg.Any<string?>(),
+            targetEntityId: Arg.Any<Guid?>(),
+            metadata: Arg.Any<string?>(),
+            ct: Arg.Any<CancellationToken>());
+        // @end
     }
 
     [Fact]
@@ -390,17 +444,23 @@ public class AuthenticationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Register_DuplicateEmail_ReturnsFailure()
+    public async Task Register_DuplicateEmail_ReturnsGenericFailureWithoutIdentityDetails()
     {
         var input = new RegisterInput("test@example.com", "Password1!", null, null, null);
         _userManager.CreateAsync(Arg.Any<ApplicationUser>(), "Password1!")
-            .Returns(IdentityResult.Failed(new IdentityError { Description = "Duplicate email." }));
+            .Returns(IdentityResult.Failed(new IdentityError
+            {
+                Code = "DuplicateEmail",
+                Description = "Email 'test@example.com' is already taken."
+            }));
 
         var result = await _sut.Register(input);
 
         Assert.True(result.IsFailure);
-        Assert.Equal(ErrorMessages.Auth.RegistrationInvalid.Code, result.Error?.Code);
-        Assert.Contains("Duplicate email", result.Error?.Message);
+        // Static error prevents email enumeration - Identity descriptions must never reach the client
+        Assert.Equal(ErrorMessages.Auth.RegistrationInvalid, result.Error);
+        Assert.DoesNotContain("test@example.com", result.Error?.Message);
+        Assert.DoesNotContain("already taken", result.Error?.Message);
     }
 
     [Fact]
@@ -723,6 +783,7 @@ public class AuthenticationServiceTests : IDisposable
     {
         var userId = Guid.NewGuid();
         var user = CreateTestUser(userId, "reused@test.com");
+        user.SecurityStamp = "original-stamp";
 
         _dbContext.Users.Add(user);
         _dbContext.RefreshTokens.Add(new RefreshToken
@@ -737,11 +798,10 @@ public class AuthenticationServiceTests : IDisposable
         });
         await _dbContext.SaveChangesAsync();
 
-        _userManager.FindByIdAsync(userId.ToString()).Returns(user);
-
         await _sut.RefreshTokenAsync("reused-token");
 
-        await _userManager.Received(1).UpdateSecurityStampAsync(user);
+        var stored = await _dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        Assert.NotEqual("original-stamp", stored.SecurityStamp);
         await _hybridCache.Received(1).RemoveAsync(
             CacheKeys.SecurityStamp(userId), Arg.Any<CancellationToken>());
     }
@@ -809,6 +869,8 @@ public class AuthenticationServiceTests : IDisposable
     {
         var userId = Guid.NewGuid();
         var user = CreateTestUser(userId);
+        user.SecurityStamp = "original-stamp";
+        _dbContext.Users.Add(user);
         _userContext.UserId.Returns(userId);
         _userManager.FindByIdAsync(userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "current").Returns(true);
@@ -832,7 +894,8 @@ public class AuthenticationServiceTests : IDisposable
 
         var token = Assert.Single(_dbContext.RefreshTokens);
         Assert.True(token.IsInvalidated);
-        await _userManager.Received(1).UpdateSecurityStampAsync(user);
+        var stored = await _dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        Assert.NotEqual("original-stamp", stored.SecurityStamp);
     }
 
     [Fact]
@@ -884,13 +947,18 @@ public class AuthenticationServiceTests : IDisposable
         _userManager.FindByIdAsync(userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "current").Returns(true);
         _userManager.ChangePasswordAsync(user, "current", "newPass1!")
-            .Returns(IdentityResult.Failed(new IdentityError { Description = "Password too common." }));
+            .Returns(IdentityResult.Failed(new IdentityError
+            {
+                Code = "PasswordTooShort",
+                Description = "Password too common."
+            }));
 
         var result = await _sut.ChangePasswordAsync(new ChangePasswordInput("current", "newPass1!"));
 
         Assert.True(result.IsFailure);
-        Assert.Equal(ErrorMessages.Auth.PasswordPolicyViolation.Code, result.Error?.Code);
-        Assert.Contains("Password too common", result.Error?.Message);
+        // Static error - Identity descriptions must never reach the client
+        Assert.Equal(ErrorMessages.Auth.PasswordPolicyViolation, result.Error);
+        Assert.DoesNotContain("Password too common", result.Error?.Message);
     }
 
     #endregion
@@ -932,12 +1000,15 @@ public class AuthenticationServiceTests : IDisposable
     {
         var userId = Guid.NewGuid();
         var user = CreateTestUser(userId);
+        user.SecurityStamp = "original-stamp";
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
         _userContext.UserId.Returns(userId);
-        _userManager.FindByIdAsync(userId.ToString()).Returns(user);
 
         await _sut.Logout();
 
-        await _userManager.Received(1).UpdateSecurityStampAsync(user);
+        var stored = await _dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        Assert.NotEqual("original-stamp", stored.SecurityStamp);
         await _hybridCache.Received(1).RemoveAsync(
             CacheKeys.SecurityStamp(userId), Arg.Any<CancellationToken>());
     }
@@ -945,13 +1016,20 @@ public class AuthenticationServiceTests : IDisposable
     [Fact]
     public async Task Logout_WithoutAuthenticatedUser_ClearsCookiesOnly()
     {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        user.SecurityStamp = "original-stamp";
+        _dbContext.Users.Add(user);
+        await _dbContext.SaveChangesAsync();
         _userContext.UserId.Returns((Guid?)null);
 
         await _sut.Logout();
 
         _cookieService.Received(1).DeleteCookie(CookieNames.AccessToken);
         _cookieService.Received(1).DeleteCookie(CookieNames.RefreshToken);
-        await _userManager.DidNotReceive().UpdateSecurityStampAsync(Arg.Any<ApplicationUser>());
+        var stored = await _dbContext.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        Assert.Equal("original-stamp", stored.SecurityStamp);
+        await _hybridCache.DidNotReceive().RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     #endregion
@@ -1102,6 +1180,37 @@ public class AuthenticationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ResetPassword_TokenSaveFails_StillRevokesSessionsAndPropagates()
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        _userManager.FindByIdAsync(userId.ToString()).Returns(user);
+        var rawToken = await SeedEmailTokenAsync(userId, "identity-reset-token", EmailTokenPurpose.PasswordReset);
+        _userManager.ResetPasswordAsync(user, "identity-reset-token", "NewPass1!")
+            .Returns(IdentityResult.Success);
+
+        _dbContext.RefreshTokens.Add(new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            Token = HashHelper.Sha256("existing-token"),
+            UserId = userId,
+            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime,
+            ExpiredAt = _timeProvider.GetUtcNow().UtcDateTime.AddDays(7),
+            IsUsed = false,
+            IsInvalidated = false
+        });
+        await _dbContext.SaveChangesAsync();
+        _emailTokenSaveFailure.Armed = true;
+
+        var exception = await Record.ExceptionAsync(() =>
+            _sut.ResetPasswordAsync(new ResetPasswordInput(rawToken, "NewPass1!")));
+
+        Assert.IsType<InvalidOperationException>(exception);
+        var token = Assert.Single(_dbContext.RefreshTokens.AsNoTracking());
+        Assert.True(token.IsInvalidated);
+    }
+
+    [Fact]
     public async Task ResetPassword_InvalidOpaqueToken_ReturnsFailure()
     {
         var result = await _sut.ResetPasswordAsync(
@@ -1157,7 +1266,7 @@ public class AuthenticationServiceTests : IDisposable
         _userManager.FindByIdAsync(user.Id.ToString()).Returns(user);
         var rawToken = await SeedEmailTokenAsync(user.Id, "bad-identity-token", EmailTokenPurpose.PasswordReset);
         _userManager.ResetPasswordAsync(user, "bad-identity-token", "NewPass1!")
-            .Returns(IdentityResult.Failed(new IdentityError { Description = "Invalid token." }));
+            .Returns(IdentityResult.Failed(new IdentityError { Code = "InvalidToken", Description = "Invalid token." }));
 
         var result = await _sut.ResetPasswordAsync(
             new ResetPasswordInput(rawToken, "NewPass1!"));
@@ -1167,20 +1276,42 @@ public class AuthenticationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ResetPassword_PasswordPolicyFailure_ReturnsDescriptiveError()
+    public async Task ResetPassword_PasswordPolicyFailure_ReturnsGenericPolicyError()
     {
         var user = CreateTestUser();
         _userManager.FindByIdAsync(user.Id.ToString()).Returns(user);
         var rawToken = await SeedEmailTokenAsync(user.Id, "identity-token", EmailTokenPurpose.PasswordReset);
         _userManager.ResetPasswordAsync(user, "identity-token", "weak")
-            .Returns(IdentityResult.Failed(new IdentityError { Description = "Password too short." }));
+            .Returns(IdentityResult.Failed(new IdentityError
+            {
+                Code = "PasswordTooShort",
+                Description = "Password too short."
+            }));
 
         var result = await _sut.ResetPasswordAsync(
             new ResetPasswordInput(rawToken, "weak"));
 
         Assert.True(result.IsFailure);
-        Assert.Equal(ErrorMessages.Auth.PasswordPolicyViolation.Code, result.Error?.Code);
-        Assert.Contains("Password too short", result.Error?.Message);
+        // Static error - Identity descriptions must never reach the client
+        Assert.Equal(ErrorMessages.Auth.PasswordPolicyViolation, result.Error);
+        Assert.DoesNotContain("Password too short", result.Error?.Message);
+    }
+
+    [Fact]
+    public async Task ResetPassword_DoesNotVerifyCandidatePasswordAgainstCurrentOne()
+    {
+        // A reset-token holder must not be able to use the endpoint as a password oracle:
+        // the service never calls CheckPasswordAsync, and resetting to the current password succeeds.
+        var user = CreateTestUser();
+        _userManager.FindByIdAsync(user.Id.ToString()).Returns(user);
+        var rawToken = await SeedEmailTokenAsync(user.Id, "identity-reset-token", EmailTokenPurpose.PasswordReset);
+        _userManager.ResetPasswordAsync(user, "identity-reset-token", "CurrentPass1!")
+            .Returns(IdentityResult.Success);
+
+        var result = await _sut.ResetPasswordAsync(new ResetPasswordInput(rawToken, "CurrentPass1!"));
+
+        Assert.True(result.IsSuccess);
+        await _userManager.DidNotReceive().CheckPasswordAsync(Arg.Any<ApplicationUser>(), Arg.Any<string>());
     }
 
     #endregion
@@ -1834,4 +1965,26 @@ public class AuthenticationServiceTests : IDisposable
     }
 
     #endregion
+
+    /// <summary>
+    /// When armed, fails the next save that carries a modified <see cref="EmailToken"/>, then disarms itself.
+    /// </summary>
+    private sealed class FailNextEmailTokenSaveInterceptor : SaveChangesInterceptor
+    {
+        /// <summary>Gets or sets whether the next email token save should fail.</summary>
+        public bool Armed { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Armed && eventData.Context is { } context
+                && context.ChangeTracker.Entries<EmailToken>().Any(e => e.State == EntityState.Modified))
+            {
+                Armed = false;
+                throw new InvalidOperationException("simulated email token save failure");
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
 }

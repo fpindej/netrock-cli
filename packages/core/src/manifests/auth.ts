@@ -12,7 +12,7 @@ export function registerAuthManifest(): void {
 			// Application - Identity
 			{
 				path: 'src/backend/MyProject.Application/Identity/Constants/AppPermissions.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/MyProject.Application/Identity/Constants/AppRoles.cs',
@@ -556,12 +556,218 @@ export function registerAuthManifest(): void {
 			// Tests - Unit
 			{
 				path: 'src/backend/tests/MyProject.Unit.Tests/Application/AppPermissionsTests.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/tests/MyProject.Unit.Tests/Application/AppRolesTests.cs',
 				templated: false
-			}
+			},
+
+			// Roles, scopes and authority
+			{
+				path: 'src/backend/MyProject.Application/Identity/Constants/PermissionScopeAttribute.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Application/Identity/Constants/RoleDefinition.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Application/Identity/Constants/RoleScope.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Application/Identity/PermissionEvaluator.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Authentication/Configurations/ApplicationRoleConfiguration.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Authentication/Extensions/RefreshTokenRevocationExtensions.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Authentication/Extensions/SecurityStampRotationExtensions.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/IPlatformOperatorGuard.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/IRoleAuthorityResolver.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/PlatformOperatorCapture.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/PlatformOperatorGuard.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/RoleAuthorityResolver.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/RoleAuthorityRules.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/RolePermissionPolicy.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/RoleRankRules.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Identity/Services/UserAuthority.cs',
+				templated: false
+			},
+
+			// PII masking and request log enrichment
+			{ path: 'src/backend/MyProject.Shared/PiiMasker.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.WebApi/Middlewares/RequestLogEnrichmentMiddleware.cs',
+				templated: false
+			},
+
+			// Tests - API (logging, OpenAPI, persistence)
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Fixtures/CapturingLoggerProvider.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Fixtures/ExportedLogRecorder.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Fixtures/LogCaptureWebApplicationFactory.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Logging/LoggerProviderTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Middlewares/RequestLogEnrichmentMiddlewareTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/OpenApi/OpenApiDocumentExportTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Persistence/DataProtectionRegistrationTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Api.Tests/Persistence/DatabaseInitializationLoggingTests.cs',
+				templated: false
+			},
+
+			// Tests - Architecture (auth)
+			{
+				path: 'src/backend/tests/MyProject.Architecture.Tests/LogEnrichmentTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Architecture.Tests/LogTemplateTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Architecture.Tests/RoleClaimReaderTests.cs',
+				templated: true
+			},
+
+			// Tests - Component (roles, sessions, persistence)
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Extensions/DataProtectionPersistenceTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Extensions/SecurityStampRotationExtensionsTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Fixtures/CollectingSink.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Fixtures/ConcurrentUserWriteInterceptor.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Fixtures/TestRoles.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Persistence/ApplicationRoleRankColumnTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Persistence/ApplicationRoleScopeColumnTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Persistence/RoleDefinitionValidationTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Persistence/SeedRolesTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Persistence/SeedUserTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/JwtTokenProviderTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/PlatformOperatorGuardTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/RoleAuthorityResolverTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/RoleAuthorityRulesTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/RolePermissionPolicyTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/RoleRankRulesTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/TokenSessionServiceTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Tenancy/TenantContextTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Validation/SecurityStampValidationTests.cs',
+				templated: false
+			},
+
+			// Tests - Unit (auth)
+			{
+				path: 'src/backend/tests/MyProject.Unit.Tests/Application/PermissionEvaluatorTests.cs',
+				templated: false
+			},
+			{ path: 'src/backend/tests/MyProject.Unit.Tests/Shared/PiiMaskerTests.cs', templated: false }
 		]
 	});
 }

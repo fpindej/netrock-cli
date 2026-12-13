@@ -4,9 +4,11 @@
 	import { onMount } from 'svelte';
 	import { initTheme } from '$lib/state/theme.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { Toaster } from '$lib/components/ui/sonner';
 	// @feature auth
-	import { toast } from '$lib/components/ui/sonner';
+	import { Toaster, toast } from '$lib/components/ui/sonner';
+	// @end
+	// @feature !auth
+	import { Toaster } from '$lib/components/ui/sonner';
 	// @end
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { globalShortcuts } from '$lib/state/shortcuts.svelte';
@@ -19,7 +21,13 @@
 	// @end
 	import { initBackendMonitor } from '$lib/api/backend-monitor';
 	import { ShortcutsHelp } from '$lib/components/layout';
+	// @feature auth
+	import { registerFormDraft } from '$lib/components/auth';
+	// @end
 	import { initHealthCheck } from '$lib/state';
+	// @feature auth
+	import { removeLegacyFormDrafts } from '$lib/utils';
+	// @end
 	import { page } from '$app/state';
 
 	let { children } = $props();
@@ -27,6 +35,14 @@
 	let canonicalUrl = $derived(page.url.origin + page.url.pathname);
 
 	onMount(() => {
+		// @feature auth
+		// Older releases kept the registration draft (with email and phone) in localStorage
+		// with no expiry. Remove it on every app start, not only when /register is opened.
+		removeLegacyFormDrafts(['register-form-draft']);
+		// Loading the names-only registration draft removes it if its TTL has passed, or
+		// schedules its removal, so it never outlives the TTL on pages other than /register.
+		registerFormDraft.load();
+		// @end
 		initBackendMonitor();
 		// @feature auth
 		initBrowserAuth(
@@ -46,22 +62,25 @@
 			cleanupHealth?.();
 		};
 	});
-
 	// @feature auth
+
 	async function handleSettings() {
 		await goto(resolve(routes.settings));
 	}
 	// @end
 </script>
 
+<!-- @feature auth -->
 <svelte:window
 	use:globalShortcuts={{
-		// @feature auth
 		settings: handleSettings,
 		logout: logout
-		// @end
 	}}
 />
+<!-- @end -->
+<!-- @feature !auth -->
+<svelte:window use:globalShortcuts />
+<!-- @end -->
 
 <ShortcutsHelp />
 

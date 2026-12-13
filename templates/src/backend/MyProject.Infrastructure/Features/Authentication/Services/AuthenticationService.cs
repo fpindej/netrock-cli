@@ -51,6 +51,14 @@ internal class AuthenticationService(
     private readonly AuthenticationOptions.EmailTokenOptions _emailTokenOptions = authenticationOptions.Value.EmailToken;
     private readonly EmailOptions _emailOptions = emailOptions.Value;
 
+    /// <summary>
+    /// Hash of a random throwaway password, computed lazily on first use with the
+    /// DI-configured password hasher so that a customized work factor is reflected.
+    /// Verifying candidate passwords against it always fails but costs the same as
+    /// a real password check.
+    /// </summary>
+    private static string? _dummyPasswordHash;
+
     /// <inheritdoc />
     public async Task<Result<LoginOutput>> Login(string username, string password, bool useCookies = false, bool rememberMe = false, CancellationToken cancellationToken = default)
     {
@@ -58,10 +66,26 @@ internal class AuthenticationService(
 
         if (user is null)
         {
+            // Burn a password verification so response timing does not reveal whether the account exists
+            BurnDummyPasswordVerification(password);
             // @feature audit
+
             await auditService.LogAsync(AuditActions.LoginFailure,
-                metadata: JsonSerializer.Serialize(new { attemptedEmail = username }),
+                metadata: JsonSerializer.Serialize(new { attemptedEmail = PiiMasker.MaskEmail(username) }),
                 ct: cancellationToken);
+            // @end
+            return Result<LoginOutput>.Failure(ErrorMessages.Auth.LoginInvalidCredentials, ErrorType.Unauthorized);
+        }
+
+        if (string.IsNullOrEmpty(user.PasswordHash))
+        {
+            // External-only (passwordless) account: CheckPasswordSignInAsync would short-circuit
+            // without hashing, so burn a dummy verification to keep timing indistinguishable
+            // from a wrong-password attempt, then return the same generic failure.
+            BurnDummyPasswordVerification(password);
+            // @feature audit
+
+            await auditService.LogAsync(AuditActions.LoginFailure, userId: user.Id, ct: cancellationToken);
             // @end
             return Result<LoginOutput>.Failure(ErrorMessages.Auth.LoginInvalidCredentials, ErrorType.Unauthorized);
         }
@@ -229,8 +253,10 @@ internal class AuthenticationService(
 
         if (!result.Succeeded)
         {
-            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-            return Result<Guid>.Failure(ErrorMessages.Auth.RegistrationInvalid with { Message = errors });
+            // Static client message prevents email enumeration; details stay server-side (codes only, no PII)
+            logger.LogWarning("Registration rejected by Identity: {ErrorCodes}",
+                string.Join(", ", result.Errors.Select(e => e.Code)));
+            return Result<Guid>.Failure(ErrorMessages.Auth.RegistrationInvalid);
         }
 
         var roleResult = await userManager.AddToRoleAsync(user, AppRoles.User);
@@ -262,7 +288,7 @@ internal class AuthenticationService(
             // @feature audit
             await auditService.LogAsync(AuditActions.Logout, userId: userId.Value, ct: cancellationToken);
             // @end
-            await tokenSessionService.RevokeUserTokensAsync(userId.Value, cancellationToken);
+            await tokenSessionService.RevokeUserTokensAsync(userId.Value);
         }
     }
 
@@ -299,15 +325,17 @@ internal class AuthenticationService(
 
         if (!changeResult.Succeeded)
         {
-            var errors = string.Join(", ", changeResult.Errors.Select(e => e.Description));
-            return Result.Failure(ErrorMessages.Auth.PasswordPolicyViolation with { Message = errors });
+            logger.LogWarning("Password change rejected by Identity for user '{UserId}': {ErrorCodes}",
+                userId.Value, string.Join(", ", changeResult.Errors.Select(e => e.Code)));
+            return Result.Failure(ErrorMessages.Auth.PasswordPolicyViolation);
         }
 
-        await tokenSessionService.RevokeUserTokensAsync(userId.Value, cancellationToken);
-
         // @feature audit
+        // Audit first (LogAsync never throws); the revocation that follows is not cancellable.
         await auditService.LogAsync(AuditActions.PasswordChange, userId: userId.Value, ct: cancellationToken);
+
         // @end
+        await tokenSessionService.RevokeUserTokensAsync(userId.Value);
 
         return Result.Success();
     }
@@ -320,7 +348,7 @@ internal class AuthenticationService(
         if (user is null)
         {
             // Return success to prevent user enumeration
-            logger.LogDebug("Forgot password requested for non-existent email {Email}", email);
+            logger.LogDebug("Forgot password requested for non-existent email {MaskedEmail}", PiiMasker.MaskEmail(email));
             return Result.Success();
         }
 
@@ -355,34 +383,49 @@ internal class AuthenticationService(
             return Result.Failure(ErrorMessages.Auth.ResetPasswordFailed);
         }
 
-        if (await userManager.CheckPasswordAsync(user, input.NewPassword))
-        {
-            return Result.Failure(ErrorMessages.Auth.PasswordSameAsCurrent);
-        }
-
         var resetResult = await userManager.ResetPasswordAsync(user, emailToken.IdentityToken, input.NewPassword);
 
         if (!resetResult.Succeeded)
         {
-            var errors = resetResult.Errors.Select(e => e.Description).ToList();
+            logger.LogWarning("Password reset rejected by Identity for user '{TargetUserId}': {ErrorCodes}",
+                user.Id, string.Join(", ", resetResult.Errors.Select(e => e.Code)));
 
             // Distinguish between invalid token and other Identity errors (e.g., password policy)
-            if (errors.Any(e => e.Contains("Invalid token", StringComparison.OrdinalIgnoreCase)))
+            if (resetResult.Errors.Any(e => string.Equals(e.Code, nameof(IdentityErrorDescriber.InvalidToken), StringComparison.Ordinal)))
             {
                 return Result.Failure(ErrorMessages.Auth.ResetPasswordTokenInvalid);
             }
 
-            return Result.Failure(ErrorMessages.Auth.PasswordPolicyViolation with { Message = string.Join(" ", errors) });
+            return Result.Failure(ErrorMessages.Auth.PasswordPolicyViolation);
         }
 
-        emailToken.IsUsed = true;
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        await tokenSessionService.RevokeUserTokensAsync(user.Id, cancellationToken);
-
+        // @feature !audit
+        // The password is already reset: nothing between here and the revocation may observe client cancellation,
+        // or a disconnect could leave refresh tokens alive after a reset. Consume the email token; sessions are
+        // revoked even if that save throws.
+        // @end
         // @feature audit
+        // The password is already reset: nothing between here and the revocation may observe client cancellation,
+        // or a disconnect could leave refresh tokens alive after a reset. Audit first (LogAsync never throws), then
+        // consume the email token; sessions are revoked even if that save throws.
         await auditService.LogAsync(AuditActions.PasswordReset, userId: user.Id, ct: cancellationToken);
         // @end
+
+        try
+        {
+            emailToken.IsUsed = true;
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // Log before the finally: if the revocation throws too, its exception replaces this one.
+            logger.LogError(ex, "Failed to mark password reset token as used for user '{TargetUserId}'", user.Id);
+            throw;
+        }
+        finally
+        {
+            await tokenSessionService.RevokeUserTokensAsync(user.Id);
+        }
 
         return Result.Success();
     }
@@ -491,6 +534,22 @@ internal class AuthenticationService(
     // @end
 
     /// <summary>
+    /// Verifies the candidate password against a throwaway hash so that login response timing
+    /// does not reveal whether the account exists or has a password set. Uses the password
+    /// hasher configured in DI (via <see cref="UserManager{TUser}.PasswordHasher"/>) so the
+    /// dummy verification always matches the real work factor.
+    /// </summary>
+    private void BurnDummyPasswordVerification(string password)
+    {
+        var dummyUser = new ApplicationUser();
+
+        // Benign race: concurrent first calls may compute the hash twice, all results are equivalent
+        _dummyPasswordHash ??= userManager.PasswordHasher.HashPassword(dummyUser, Guid.NewGuid().ToString("N"));
+
+        userManager.PasswordHasher.VerifyHashedPassword(dummyUser, _dummyPasswordHash, password);
+    }
+
+    /// <summary>
     /// Generates a cryptographically random challenge token as a base64 string.
     /// </summary>
     private static string GenerateChallengeToken()
@@ -506,7 +565,7 @@ internal class AuthenticationService(
     {
         if (string.IsNullOrWhiteSpace(user.Email))
         {
-            logger.LogWarning("Cannot send verification email: user {UserId} has no email address", user.Id);
+            logger.LogWarning("Cannot send verification email: user {TargetUserId} has no email address", user.Id);
             return;
         }
 
