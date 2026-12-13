@@ -78,7 +78,7 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 - `NullableReferenceDescriptionTransformer` lifts a nullable enum or class property's description (`oneOf: [null, $ref]`) onto the property, where client generators read it.
 - `[ProducesResponseType]` per status code; error codes (400/401/403/404/429) without `typeof(...)`. `CancellationToken` last, and never `/// <param name="cancellationToken">` (it leaks into `requestBody.description`).
 <!-- @feature auth -->
-- Validators sit next to the request DTO and are auto-discovered. Shared regexes go in `WebApi/Shared/ValidationConstants.cs`. Password asymmetry is deliberate: new passwords get the full policy (`MinimumLength(6)`, lower, upper, digit); existing passwords (current, delete-account, 2FA disable) only `NotEmpty()` + `MaximumLength(255)`. See `ChangePasswordRequestValidator`.
+- Validators sit next to the request DTO and are auto-discovered. Shared regexes go in `WebApi/Shared/ValidationConstants.cs`. Password asymmetry is deliberate: new passwords get the full policy (`MinimumLength(6)`, lower, upper, digit); existing passwords (current<!-- @feature !2fa --> and delete-account<!-- @end --><!-- @feature 2fa -->, delete-account, 2FA disable<!-- @end -->) only `NotEmpty()` + `MaximumLength(255)`. See `ChangePasswordRequestValidator`.
 <!-- @end -->
 <!-- @feature !auth -->
 - Validators sit next to the request DTO and are auto-discovered. Shared regexes go in `WebApi/Shared/ValidationConstants.cs`.

@@ -94,7 +94,7 @@ The rules that hold across these pieces are in [Security: Multitenancy seam](sec
 <!-- @end -->
 <!-- @end -->
 <!-- @feature frontend -->
-| Admin navigation split | `adminRoutes` in `$lib/config/routes.ts` | Administration (users, roles) and Platform (jobs, OAuth providers) sections, by the scope of each page's gating permission |
+| Admin navigation split | `adminRoutes` in `$lib/config/routes.ts` | Administration (users, roles)<!-- @feature jobs --> and Platform (jobs<!-- @end --><!-- @feature jobs+oauth -->, OAuth providers<!-- @end --><!-- @feature !jobs+oauth --> and Platform (OAuth providers<!-- @end --><!-- @feature jobs -->)<!-- @end --><!-- @feature !jobs+oauth -->)<!-- @end --> sections, by the scope of each page's gating permission |
 <!-- @end -->
 | Rankable custom roles | `RoleRankRules`, `RoleManagementService` | An admin can place a custom role below their own level and every platform role, such as a "Support" role above `User` but below `Admin` |
 | Actor tags on logs | Request<!-- @feature jobs --> and recurring job<!-- @end --> logs | `ActorScope` (`user`<!-- @feature !jobs --> or `anonymous`<!-- @end --><!-- @feature jobs -->, `anonymous` or `system`<!-- @end -->) and, when authenticated, `UserId`, never an email or username; the tenant id joins them later ([PII Compliance](security.md#pii-compliance)) |
@@ -246,7 +246,7 @@ Users affected by step 1 or 3 get one 401 (`auth_not_authenticated`); their refr
 | Match roles by `id`, never by name: role names will be able to repeat across tenants | Role responses | Rule | - |
 | Only effective permissions are listed (no platform permissions on tenant roles, no unknown values or stored `*`); `grantsAllPermissions` is `true` only for the platform operator role | Role responses, access tokens, `/users/me` | Value change | - |
 <!-- @feature jobs -->
-| Job actions `AdminTriggerJob`, `AdminPauseJob`, `AdminResumeJob`, `AdminRemoveJob`, `AdminRestoreJobs`, with `authorityScope: "platform"` (now on OAuth provider events too). `AdminUpdateRole` records `rank` and `previousRank` on a rank change, `AdminCreateRole` records a non-zero `rank`. A role move audits every changed role as `AdminUpdateRole`; the moved role adds `anchorRoleId`, `placement` and `respacedRoleIds`, each shifted role `respacedFor` | Audit events | Additive | - |
+| Job actions `AdminTriggerJob`, `AdminPauseJob`, `AdminResumeJob`, `AdminRemoveJob`, `AdminRestoreJobs`, with `authorityScope: "platform"`<!-- @feature oauth --> (now on OAuth provider events too)<!-- @end -->. `AdminUpdateRole` records `rank` and `previousRank` on a rank change, `AdminCreateRole` records a non-zero `rank`. A role move audits every changed role as `AdminUpdateRole`; the moved role adds `anchorRoleId`, `placement` and `respacedRoleIds`, each shifted role `respacedFor` | Audit events | Additive | - |
 <!-- @end -->
 <!-- @feature !jobs -->
 | `AdminUpdateRole` records `rank` and `previousRank` on a rank change, `AdminCreateRole` records a non-zero `rank`. A role move audits every changed role as `AdminUpdateRole`; the moved role adds `anchorRoleId`, `placement` and `respacedRoleIds`, each shifted role `respacedFor` | Audit events | Additive | - |
