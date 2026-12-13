@@ -17,7 +17,8 @@
 			links: [
 				{ href: 'https://github.com/fpindej/netrock-cli', label: 'netrock-cli on GitHub' },
 				{ href: 'https://github.com/fpindej/netrock', label: 'NETrock template on GitHub' },
-				{ href: 'https://discord.gg/5rHquRptSh', label: 'Discord' }
+				{ href: 'https://discord.gg/5rHquRptSh', label: 'Discord' },
+				{ href: '/changelog.xml', label: 'Atom feed' }
 			]
 		}
 	];
