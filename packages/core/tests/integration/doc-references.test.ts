@@ -16,8 +16,9 @@ import type { FeatureId } from '../../src/features/types.js';
  *
  * The all-features render is the reference: it is byte-identical to upstream
  * netrock, so a name counts as project-owned when that render ships it (a file
- * path, a file stem, a C# type or TS export declared in its source, a skill or
- * an agent), and it is missing when the combination under test does not ship it.
+ * path, a file stem, a C# type, TS export or configuration name in its source,
+ * any identifier for FILEMAP, a skill or an agent), and it is missing when the
+ * combination under test does not ship it.
  */
 
 const templatesDir = resolve(__dirname, '../../../../templates');
@@ -29,11 +30,14 @@ beforeAll(() => {
 });
 
 /**
- * Names quoted in backticks that a project file declares in the all-features
- * render but that refer to framework APIs or wire formats, not to that file.
+ * Names quoted in backticks that the all-features source contains but that refer
+ * to framework APIs, wire fields or environment variables the project does not own.
  */
 const FRAMEWORK_NAMES = new Map<string, string>([
-	['ProblemDetails', 'the ASP.NET Core type and RFC 9457 body; the frontend declares a TS twin']
+	['ProblemDetails', 'the ASP.NET Core type and RFC 9457 body; the frontend declares a TS twin'],
+	['WithEnvironment', 'Aspire API; FILEMAP names it for the AppHost wiring in every combination'],
+	['anchorRoleName', 'wire field of the role placement endpoints, also a C# parameter with admin'],
+	['ORIGIN', 'adapter-node environment variable, read by SvelteKit; only auth tests name it']
 ]);
 
 /**
@@ -42,7 +46,11 @@ const FRAMEWORK_NAMES = new Map<string, string>([
  */
 const PATH_ALLOWLIST = new Map<string, string>([
 	['pnpm-lock.yaml', 'the settings.json Write/Edit deny rules ship in every combination'],
-	['src/backend/MyProject.WebApi/Routing/', 'new-endpoint tells the reader to create it']
+	['src/backend/MyProject.WebApi/Routing/', 'new-endpoint tells the reader to create it'],
+	['src/backend/MyProject.Application/Features/', 'where a new feature goes; core ships none'],
+	['src/backend/MyProject.Infrastructure/Features/', 'where a new feature goes; core ships none'],
+	['Infrastructure/Features/', 'where a new feature goes; core ships none'],
+	['Dtos/', 'where a new feature puts its DTOs; core ships none']
 ]);
 
 /** Files whose content is checked: the docs, the Claude Code setup and its workflows. */
@@ -55,6 +63,9 @@ const SOURCE_RE = /^(?:src|deploy|\.github)\//;
 /** A C# type declaration; its name is a project type. */
 const CS_DECLARATION_RE = /\b(?:class|interface|record|struct|enum)\s+([A-Za-z_]\w*)/g;
 
+/** An environment variable (`TURNSTILE_SITE_KEY`, `ORIGIN`) or `Section__Key` override. */
+const CONFIG_NAME_RE = /\b(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[A-Z]{6,}|[A-Z]\w*(?:__[A-Z]\w*)+)\b/g;
+
 /** A TypeScript export; its name is a project module member. */
 const TS_DECLARATION_RE =
 	/\bexport\s+(?:async\s+)?(?:function|const|let|class|interface|type|enum)\s+([A-Za-z_]\w*)/g;
@@ -64,7 +75,10 @@ const PATH_EXT_RE = /\.(cs|ts|js|mjs|md|svelte|json|ya?ml|sh|ps1|csproj|props|ht
 interface Index {
 	paths: string[];
 	stems: Set<string>;
-	words: Set<string>;
+	/** Types, exports and configuration names the project declares. */
+	declared: Set<string>;
+	/** Every identifier in the project source, declared or merely used. */
+	identifiers: Set<string>;
 	skills: Set<string>;
 	agents: Set<string>;
 }
@@ -88,9 +102,12 @@ function render(features: FeatureId[]): GeneratedProject {
 function index(project: GeneratedProject): Index {
 	const paths = [...project.files, ...project.binaryFiles].map((f) => f.path);
 	const stems = new Set(paths.map((p) => (p.split('/').pop() ?? '').replace(/\..*$/, '')));
-	const words = new Set<string>();
+	const declared = new Set<string>();
+	const identifiers = new Set<string>();
 	for (const file of project.files) {
 		if (!SOURCE_RE.test(file.path)) continue;
+		for (const word of file.content.match(/[A-Za-z_]\w*/g) ?? []) identifiers.add(word);
+		for (const name of file.content.match(CONFIG_NAME_RE) ?? []) declared.add(name);
 		const declaration = file.path.endsWith('.cs')
 			? CS_DECLARATION_RE
 			: /\.(ts|svelte)$/.test(file.path)
@@ -99,8 +116,8 @@ function index(project: GeneratedProject): Index {
 		if (!declaration) continue;
 		for (const match of file.content.matchAll(declaration)) {
 			const name = match[1] ?? '';
-			words.add(name);
-			if (name.endsWith('Attribute')) words.add(name.slice(0, -'Attribute'.length));
+			declared.add(name);
+			if (name.endsWith('Attribute')) declared.add(name.slice(0, -'Attribute'.length));
 		}
 	}
 	const skills = new Set<string>();
@@ -111,27 +128,39 @@ function index(project: GeneratedProject): Index {
 		const agent = /^\.claude\/agents\/([^/]+)\.md$/.exec(path)?.[1];
 		if (agent) agents.add(agent);
 	}
-	return { paths, stems, words, skills, agents };
+	return { paths, stems, declared, identifiers, skills, agents };
 }
 
 function hasPath(idx: Index, ref: string): boolean {
 	const path = ref.replace(/^\$lib\//, 'src/frontend/src/lib/').replace(/\/$/, '');
+	// A layer-relative path (`Infrastructure/Caching`) also matches under `MyProject.Infrastructure/`
 	return idx.paths.some(
 		(p) =>
-			p === path || p.startsWith(`${path}/`) || p.endsWith(`/${path}`) || p.includes(`/${path}/`)
+			p === path ||
+			p.startsWith(`${path}/`) ||
+			[`/${path}`, `.${path}`].some((tail) => p.endsWith(tail) || p.includes(`${tail}/`))
 	);
 }
 
 function looksLikePath(part: string): boolean {
-	if (/[{}*<>]/.test(part) || /^https?:/.test(part)) return false;
+	if (/^https?:/.test(part)) return false;
 	return /^[\w$.[\]()-]+(\/[\w$.[\]()-]*)+$/.test(part) || PATH_EXT_RE.test(part);
 }
 
-/** Splits a code span or code line into candidate path tokens. */
+/**
+ * Splits a code span or code line into candidate path tokens. A pattern
+ * (`Controllers/{Controller}Tests.cs`, `*.liquid`) is cut to the folder before
+ * its first placeholder, which must exist.
+ */
 function pathTokens(code: string): string[] {
 	return code
 		.split(/[\s,()"'`;=|]+/)
 		.map((t) => t.replace(/^\$\{\w+\}\//, '').replace(/[:.]+$/, ''))
+		.map((t) => {
+			const placeholder = t.search(/[{}*<>]/);
+			return placeholder < 0 ? t : t.slice(0, t.lastIndexOf('/', placeholder) + 1);
+		})
+		.filter((t) => t.includes('/') || PATH_EXT_RE.test(t))
 		.filter(looksLikePath);
 }
 
@@ -149,11 +178,14 @@ function missingReferences(file: { path: string; content: string }, full: Index,
 		if (hasPath(full, ref) && !hasPath(idx, ref)) missing.add(`${line}: ${ref}`);
 	}
 
+	// FILEMAP names members and keys too, so any identifier there counts as project-owned
+	const names = file.path === 'FILEMAP.md' ? 'identifiers' : 'declared';
+
 	function checkWord(line: number, word: string) {
 		if (word.length < 6 || !/[A-Z]/.test(word) || FRAMEWORK_NAMES.has(word)) return;
 		const absent = full.stems.has(word)
 			? !idx.stems.has(word)
-			: full.words.has(word) && !idx.words.has(word);
+			: full[names].has(word) && !idx[names].has(word);
 		if (absent) missing.add(`${line}: ${word}`);
 	}
 
@@ -260,7 +292,7 @@ describe('doc and Claude file references', () => {
 	});
 
 	it('every allowlisted framework name is declared by a project file', () => {
-		const undeclared = [...FRAMEWORK_NAMES.keys()].filter((name) => !full.words.has(name));
+		const undeclared = [...FRAMEWORK_NAMES.keys()].filter((name) => !full.identifiers.has(name));
 		expect(undeclared).toEqual([]);
 	});
 
