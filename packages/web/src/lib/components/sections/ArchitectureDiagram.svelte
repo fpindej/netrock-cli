@@ -12,7 +12,6 @@
 		label: string;
 		x: number;
 		y: number;
-		anchor?: 'start' | 'end';
 	}
 
 	/** Outer services and clients; the API box and Hangfire are drawn separately. */
@@ -29,9 +28,9 @@
 		{ d: 'M140 54V124', label: 'pages and /api/*', x: 150, y: 95 },
 		{ d: 'M140 174V244', label: '/api/* proxy, cookies', x: 150, y: 215 },
 		{ d: 'M500 54V244', label: 'HTTP', x: 510, y: 155 },
-		{ d: 'M100 372V436', label: 'EF Core', x: 110, y: 410 },
-		{ d: 'M270 356L183 437', label: 'job storage', x: 220, y: 392, anchor: 'end' },
-		{ d: 'M320 356V436', label: 'email (retries)', x: 330, y: 404 },
+		{ d: 'M80 372V436', label: 'EF Core', x: 88, y: 410 },
+		{ d: 'M240 333H160V436', label: 'job storage', x: 168, y: 410 },
+		{ d: 'M320 356V436', label: 'email (retries)', x: 330, y: 410 },
 		{ d: 'M520 372V436', label: 'files', x: 530, y: 410 }
 	];
 
@@ -133,11 +132,8 @@
 					fill="none"
 					marker-end="url(#arch-arrow)"
 				/>
-				<text
-					x={edge.x}
-					y={edge.y}
-					text-anchor={edge.anchor ?? 'start'}
-					class="fill-text-secondary font-mono text-[13px]">{edge.label}</text
+				<text x={edge.x} y={edge.y} class="fill-text-secondary font-mono text-[13px]"
+					>{edge.label}</text
 				>
 			{/each}
 		</svg>
