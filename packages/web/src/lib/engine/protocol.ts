@@ -38,15 +38,11 @@ export interface ListResult {
 	totalFiles: number;
 	/** Estimated size of the ZIP in bytes. */
 	approxZipBytes: number;
-	/** Paths added since the previous list result; empty on the first result. */
-	added: string[];
-	/** Paths removed since the previous list result; empty on the first result. */
-	removed: string[];
 }
 
 export type WorkerRequest =
 	| { type: 'load'; jsonUrl: string; binUrl: string; totalBytes: number }
-	/** `baseline` lists without replacing the files the viewer reads or the running diff. */
+	/** `baseline` lists without replacing the files the viewer reads. */
 	| { type: 'list'; requestId: number; config: PlainConfig; baseline?: boolean }
 	| { type: 'file'; requestId: number; path: string }
 	| { type: 'zip'; requestId: number; config: ZipConfig };

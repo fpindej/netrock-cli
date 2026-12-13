@@ -87,31 +87,6 @@ export function estimateZipBytes(entries: ProjectEntry[], root: string): number 
 	return total;
 }
 
-/** Paths added and removed between two list results. */
-export interface PathDiff {
-	added: string[];
-	removed: string[];
-}
-
-/**
- * Tracks the previous file list and reports what changed. Output paths embed
- * the project name, so a rename (including an invalid name falling back to the
- * default) resets the baseline instead of reporting every file as changed.
- */
-export function createPathDiffer(): (project: string, paths: readonly string[]) => PathDiff {
-	let previous: { project: string; paths: Set<string> } | null = null;
-	return (project, paths) => {
-		const before = previous;
-		const next = new Set(paths);
-		previous = { project, paths: next };
-		if (!before || before.project !== project) return { added: [], removed: [] };
-		return {
-			added: paths.filter((p) => !before.paths.has(p)),
-			removed: [...before.paths].filter((p) => !next.has(p))
-		};
-	};
-}
-
 /**
  * Zips a project under one root folder (`{root}/...`) at deflate level 6.
  * Shell scripts get Unix mode 0755 so `./setup.sh` runs straight after `unzip`.

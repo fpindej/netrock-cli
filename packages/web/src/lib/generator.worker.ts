@@ -3,7 +3,6 @@ import type { GeneratedProject, TemplateSource } from '@netrock/core';
 import {
 	buildProject,
 	createPayloadSource,
-	createPathDiffer,
 	estimateZipBytes,
 	projectEntries,
 	zipProject,
@@ -14,7 +13,6 @@ import type { TemplatePayload, WorkerRequest, WorkerResponse } from './engine/pr
 declare const self: DedicatedWorkerGlobalScope;
 
 let source: TemplateSource | null = null;
-const diff = createPathDiffer();
 let lastEntries = new Map<string, ProjectEntry>();
 
 function post(message: WorkerResponse, transfer: Transferable[] = []): void {
@@ -77,9 +75,6 @@ async function handle(message: WorkerRequest): Promise<void> {
 			const project = buildProject(requireSource(), message.config);
 			const entries = projectEntries(project);
 			const paths = entries.map((e) => e.path);
-			const { added, removed } = message.baseline
-				? { added: [], removed: [] }
-				: diff(project.names.pascalCase, paths);
 			if (!message.baseline) lastEntries = new Map(entries.map((e) => [e.path, e]));
 			post({
 				type: 'list',
@@ -87,9 +82,7 @@ async function handle(message: WorkerRequest): Promise<void> {
 				paths,
 				sizes: entries.map((e) => e.data.length),
 				totalFiles: entries.length,
-				approxZipBytes: estimateZipBytes(entries, rootOf(project)),
-				added,
-				removed
+				approxZipBytes: estimateZipBytes(entries, rootOf(project))
 			});
 			return;
 		}

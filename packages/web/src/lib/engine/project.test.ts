@@ -5,7 +5,6 @@ import { buildPayload } from '../../../plugins/templates.ts';
 import {
 	buildProject,
 	createPayloadSource,
-	createPathDiffer,
 	estimateZipBytes,
 	projectEntries,
 	zipProject
@@ -88,26 +87,5 @@ describe('zipProject', async () => {
 	it('estimates the ZIP size within 20 percent', () => {
 		const estimate = estimateZipBytes(entries, project.names.kebabCase);
 		expect(Math.abs(estimate - zip.length) / zip.length).toBeLessThan(0.2);
-	});
-});
-
-describe('createPathDiffer', () => {
-	it('reports nothing on the first result', () => {
-		expect(createPathDiffer()('App', ['a'])).toEqual({ added: [], removed: [] });
-	});
-
-	it('reports added and removed paths', () => {
-		const diff = createPathDiffer();
-		diff('App', ['a', 'b']);
-		expect(diff('App', ['b', 'c'])).toEqual({ added: ['c'], removed: ['a'] });
-	});
-
-	it('resets on rename instead of reporting every file', () => {
-		const diff = createPathDiffer();
-		const paths = (name: string) =>
-			projectEntries(buildProject(source, { ...config, name })).map((e) => e.path);
-		diff('AcmeShop', paths('acme-shop'));
-		expect(diff('OtherShop', paths('other-shop'))).toEqual({ added: [], removed: [] });
-		expect(diff('OtherShop', paths('other-shop'))).toEqual({ added: [], removed: [] });
 	});
 });
