@@ -18,24 +18,24 @@
 		>
 		<thead class="text-text-muted text-xs">
 			<tr>
-				<th scope="col" class="pb-1 text-left font-normal">Layer</th>
-				<th scope="col" class="pb-1 pr-2 text-right font-normal">Files</th>
+				<th scope="col" class="w-[55%] pb-1 text-left font-normal sm:w-[44%]">Layer</th>
+				<th scope="col" class="w-[22%] pb-1 pr-2 text-right font-normal sm:w-[24%]">Files</th>
 				<th scope="col" class="pb-1 font-normal"><span class="sr-only">Share of files</span></th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each rows as row (row.id)}
 				<tr>
-					<th scope="row" class="text-text-secondary w-[44%] py-0.5 pr-2 text-left font-normal">
-						<span class="block truncate" title={row.label}>{row.label}</span>
+					<th scope="row" class="text-text-secondary py-0.5 pr-2 text-left align-top font-normal">
+						{row.label}
 					</th>
-					<td class="text-text w-[24%] py-0.5 pr-2 text-right whitespace-nowrap">
+					<td class="text-text py-0.5 pr-2 text-right align-top whitespace-nowrap">
 						{row.files}{#if row.delta !== 0}<span class="text-accent-text">
 								{row.delta > 0 ? `+${row.delta}` : row.delta}</span
 							>{/if}
 					</td>
-					<td class="py-0.5" aria-hidden="true">
-						<span class="bar-track block h-2 w-full">
+					<td class="py-0.5 align-top" aria-hidden="true">
+						<span class="bar-track mt-1.5 block h-2 w-full">
 							{#if row.files === 0}
 								<span class="bar-empty block h-2 w-full rounded-sm"></span>
 							{:else}
