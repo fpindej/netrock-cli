@@ -376,7 +376,9 @@ src/
 +-- frontend/src/
     |-- lib/
     |   |-- api/                  # Type-safe API client + generated OpenAPI types
+<!-- @feature auth -->
     |   |-- auth/                 # Auth helpers and middleware
+<!-- @end -->
     |   |-- components/
 <!-- @feature admin -->
 <!-- @feature oauth -->
@@ -421,9 +423,14 @@ src/
 <!-- @end -->
     |   |   +-- ui/               # shadcn-svelte
     |   |-- config/               # i18n, routes, server
+<!-- @feature auth -->
     |   |-- hooks/, schemas/, types/
+<!-- @end -->
+<!-- @feature !auth -->
+    |   |-- hooks/
+<!-- @end -->
     |   |-- state/                # Reactive state (.svelte.ts): theme, shortcuts, health, breadcrumb
-    |   +-- utils/                # Permissions, platform detection, audit labels, class merging
+    |   +-- utils/                # <!-- @feature auth -->Permissions, <!-- @end -->platform detection, <!-- @feature audit -->audit labels, <!-- @end -->class merging
     |-- routes/
 <!-- @feature admin -->
 <!-- @feature auth -->

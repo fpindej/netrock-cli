@@ -32,7 +32,12 @@ Route group: `(app)` holds the app shell pages.
 
 - `svelte:head` uses `m.meta_titleTemplate({ title: m.meta_<page>_title() })` and `m.meta_<page>_description()`.
 - Server data loads in `+page.server.ts` through `createApiClient(fetch, url.origin)`. Check `response.ok` and `throw error(response.status, getErrorMessage(apiError, m.serverError_*()))`. `user` comes from `await parent()`; do not return it again.
+<!-- @feature auth -->
 - New response schemas get a type alias in `src/frontend/src/lib/types/index.ts` after /gen-types (`.claude/skills/gen-types/SKILL.md`).
+<!-- @end -->
+<!-- @feature !auth -->
+- New response schemas are read as `components['schemas']['Name']` from `$lib/api/v1.d.ts` after /gen-types (`.claude/skills/gen-types/SKILL.md`).
+<!-- @end -->
 <!-- @feature admin -->
 <!-- @feature jobs -->
 - i18n keys go in the page's feature file under `src/frontend/src/messages/{en,cs}/` (every locale). Nav labels are `nav_*` keys in that feature file (for example `nav_adminJobs` in `jobs.json`, `nav_settings` in `core.json`). A new feature file must also be listed in the `pathPattern` of `src/frontend/project.inlang/settings.json`.

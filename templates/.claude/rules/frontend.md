@@ -27,10 +27,10 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature.
 
 - API-first: if the backend lacks data you need, propose the endpoint; do not work around it.
 <!-- @feature claude-skills -->
-- Types come from `$lib/api/v1.d.ts` (generated: `/gen-types`, `.claude/skills/gen-types/SKILL.md`) aliased in `$lib/types`. Server loads use `createApiClient(fetch, url.origin)`; client code uses `browserClient`.
+- Types come from `$lib/api/v1.d.ts` (generated: `/gen-types`, `.claude/skills/gen-types/SKILL.md`)<!-- @feature auth --> aliased in `$lib/types`<!-- @end -->. Server loads use `createApiClient(fetch, url.origin)`; client code uses `browserClient`.
 <!-- @end -->
 <!-- @feature !claude-skills -->
-- Types come from `$lib/api/v1.d.ts` (generated) aliased in `$lib/types`. Server loads use `createApiClient(fetch, url.origin)`; client code uses `browserClient`.
+- Types come from `$lib/api/v1.d.ts` (generated)<!-- @feature auth --> aliased in `$lib/types`<!-- @end -->. Server loads use `createApiClient(fetch, url.origin)`; client code uses `browserClient`.
 <!-- @end -->
 - File uploads use native `fetch()` + `FormData`, not `browserClient` (openapi-fetch breaks multipart); `invalidateAll()` after success.
 - Branch on the ProblemDetails `code`, never on `detail` text: `getErrorMessage(error, fallback, messagesByCode)` / `getErrorCode()`; unknown codes fall back to `detail`, `title`, then the fallback. Forms with validation and rate limits use `handleMutationError()` with `createCooldown()`/`createFieldShakes()`.

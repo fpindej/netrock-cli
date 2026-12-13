@@ -10,7 +10,12 @@ user-invocable: true
 
 1. Run `bash .claude/skills/gen-types/scripts/generate.sh` from the repo root. It needs no running API, database or Docker, and works in the un-initialized template and in derived projects (requires `pnpm install` in `src/frontend`).
 2. Read `git diff -- src/frontend/src/lib/api/v1.d.ts`. Renamed or removed schemas, fields, enum values or operations are breaking (see CLAUDE.md Breaking Changes: update every consumer in the same PR, note it in the commit body); added ones are safe.
+<!-- @feature auth -->
 3. Update the schema aliases in `src/frontend/src/lib/types/index.ts` when a referenced schema was renamed, removed or newly needs an alias.
+<!-- @end -->
+<!-- @feature !auth -->
+3. Update the consumers that read a renamed or removed schema through `components['schemas']` from `$lib/api/v1.d.ts` (there is no alias file).
+<!-- @end -->
 4. `cd src/frontend && pnpm run check`. Errors here are consumers of a changed contract; fix them, not the types.
 5. Commit `v1.d.ts` in the same commit as the backend change that caused it.
 
