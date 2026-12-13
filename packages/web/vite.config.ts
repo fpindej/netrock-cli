@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
+import { netrockStats } from './plugins/stats.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
@@ -85,11 +86,14 @@ function netrockTemplates(): Plugin {
 }
 
 export default defineConfig({
-	define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 	plugins: [
 		tailwindcss(),
 		netrockChangelog(),
 		netrockTemplates(),
+		netrockStats({
+			templatesDir: resolve(__dirname, '../../templates'),
+			siteVersion: pkg.version
+		}),
 		sveltekit({ adapter: adapter({ fallback: '404.html' }) })
 	]
 });

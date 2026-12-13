@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { stats } from 'virtual:stats';
 
 	let isHome = $derived(page.url.pathname === '/');
 	let stars = $state<number | null>(null);
@@ -31,7 +32,7 @@
 		<a
 			href="/changelog"
 			class="relative rounded bg-accent-dim px-1.5 py-0.5 text-[10px] font-medium text-accent transition-colors hover:bg-accent/20 after:absolute after:-inset-4 after:content-['']"
-			>v{__APP_VERSION__}</a
+			>v{stats.siteVersion}</a
 		>
 	</div>
 
