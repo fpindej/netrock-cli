@@ -139,7 +139,7 @@
 <!-- @end -->
 | **Database** | PostgreSQL with EF Core. `BaseEntity` gives entities you add soft delete, audit fields and a query filter<!-- @feature !auth -->; nothing fills the audit fields automatically yet<!-- @end -->. | [`BaseEntity.cs`](../src/backend/MyProject.Domain/Entities/BaseEntity.cs) |
 <!-- @feature audit -->
-| **Audit Trail** | Append-only events with JSONB metadata, a per-user admin view and a self activity log. | [Data Protection & Audit](security.md#data-protection--audit), [`AuditActions.cs`](../src/backend/MyProject.Application/Features/Audit/AuditActions.cs) |
+| **Audit Trail** | Append-only events with JSONB metadata<!-- @feature admin -->, a per-user admin view and a self activity log<!-- @end --><!-- @feature auth+!admin --> and a self activity log<!-- @end --><!-- @feature !auth -->; `IAuditService` is ready for the events you add<!-- @end -->. | [Data Protection & Audit](security.md#data-protection--audit), [`AuditActions.cs`](../src/backend/MyProject.Application/Features/Audit/AuditActions.cs) |
 <!-- @end -->
 | **API Documentation** | OpenAPI spec and Scalar UI, with schema and camelCase query transformers. | [`Features/OpenApi`](../src/backend/MyProject.WebApi/Features/OpenApi) |
 | **Error Handling** | `Result` for business logic; every error is ProblemDetails ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) with a stable `code`. | [`Result.cs`](../src/backend/MyProject.Shared/Result.cs) |
