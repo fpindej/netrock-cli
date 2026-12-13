@@ -32,6 +32,7 @@ import {
 	featureDefinitions,
 	getManifests,
 	processTemplate,
+	removeDanglingJsonCommas,
 	substituteNamespace,
 	substitutePlaceholders,
 	DEFAULT_SUPERUSER
@@ -143,7 +144,8 @@ let unintended = 0;
 function renderTemplate(templatePath: string, tags: Set<string>): Buffer {
 	const raw = readFileSync(join(templatesDir, templatePath));
 	if (raw.includes(0)) return raw;
-	const processed = processTemplate(raw.toString('utf-8'), tags);
+	let processed = processTemplate(raw.toString('utf-8'), tags);
+	if (templatePath.endsWith('.json')) processed = removeDanglingJsonCommas(processed);
 	const content = substitutePlaceholders(substituteNamespace(processed, project.names), {
 		names: project.names,
 		ports: project.ports,

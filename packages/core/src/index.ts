@@ -1,5 +1,5 @@
 export { resolveFeatures, getCascadeRemovals } from './graph/resolver.js';
-export { processTemplate } from './engine/processor.js';
+export { processTemplate, removeDanglingJsonCommas } from './engine/processor.js';
 export { generateProject } from './engine/generator.js';
 export {
 	deriveNames,
