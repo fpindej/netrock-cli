@@ -141,7 +141,7 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 
 ## Data
 
-- Entities extend `BaseEntity` (audit fields set by `AuditingInterceptor`): private setters, invariants through methods, protected parameterless ctor. Soft delete only via `SoftDelete()`/`Restore()`.
+- Entities extend `BaseEntity`<!-- @feature auth --> (audit fields set by `AuditingInterceptor`)<!-- @end --><!-- @feature !auth --> (nothing sets its audit fields yet; filling them needs a `SaveChangesInterceptor`)<!-- @end -->: private setters, invariants through methods, protected parameterless ctor. Soft delete only via `SoftDelete()`/`Restore()`.
 - Configurations: `internal`, extend `BaseEntityConfiguration<T>`, override `ConfigureEntity`, auto-discovered. Default `public` schema; named schemas only for existing groups (`auth`, `audit`, `hangfire`). Enums: `HasConversion<string>()` + `HasComment` listing values. Booleans `Is*`/`Has*` in C#, prefix-free column via `HasColumnName`.
 - `IBaseEntityRepository<T>` (soft-delete filter, open generic) unless a custom repo is needed; never expose `IQueryable` across layers; `IReadOnlyList<T>` on public interfaces; no string interpolation in LINQ/SQL.
 <!-- @feature auth -->

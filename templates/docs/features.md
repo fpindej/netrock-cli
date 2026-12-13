@@ -137,7 +137,7 @@
 <!-- @feature auth -->
 | **Caching** | In-process HybridCache with stampede protection; an EF Core interceptor invalidates user entries. | [`Infrastructure/Caching`](../src/backend/MyProject.Infrastructure/Caching) |
 <!-- @end -->
-| **Database** | PostgreSQL with EF Core. `BaseEntity` gives entities you add soft delete, audit fields and a query filter. | [`BaseEntity.cs`](../src/backend/MyProject.Domain/Entities/BaseEntity.cs) |
+| **Database** | PostgreSQL with EF Core. `BaseEntity` gives entities you add soft delete, audit fields and a query filter<!-- @feature !auth -->; nothing fills the audit fields automatically yet<!-- @end -->. | [`BaseEntity.cs`](../src/backend/MyProject.Domain/Entities/BaseEntity.cs) |
 <!-- @feature audit -->
 | **Audit Trail** | Append-only events with JSONB metadata, a per-user admin view and a self activity log. | [Data Protection & Audit](security.md#data-protection--audit), [`AuditActions.cs`](../src/backend/MyProject.Application/Features/Audit/AuditActions.cs) |
 <!-- @end -->
@@ -378,7 +378,7 @@
 <!-- @feature !frontend -->
 | **Production Docker** | Multi-stage Dockerfile for the API, non-root user; the image includes a HealthProbe binary. | [API Dockerfile](../src/backend/MyProject.WebApi/Dockerfile) |
 <!-- @end -->
-| **Project Initialization** | A one-time init script (macOS, Linux, Windows) renamed the solution, set the ports, generated the dev secrets and seed credentials, and created the initial migration, then removed itself. | Removed after init |
+| **Project Initialization** | A one-time init script (macOS, Linux, Windows) renamed the solution, set the ports, generated the dev secrets<!-- @feature auth --> and seed credentials<!-- @end -->, and created the initial migration, then removed itself. | Removed after init |
 <!-- @feature frontend -->
 | **CI Pipeline** | GitHub Actions with path filters, so backend-only PRs skip frontend checks and vice versa. ReportGenerator coverage. | [`ci.yml`](../.github/workflows/ci.yml) |
 <!-- @end -->

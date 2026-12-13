@@ -122,7 +122,7 @@
 <!-- @end -->
 <!-- @end -->
 <!-- @feature auth -->
-- Authorization combines permissions with role levels and is enforced only on the server. The frontend mirrors it for display.
+- Authorization combines permissions with role levels and is enforced only on the server.<!-- @feature frontend --> The frontend mirrors it for display.<!-- @end --><!-- @feature !frontend --> Clients may mirror it for display; the server decides.<!-- @end -->
 <!-- @end -->
 <!-- @feature auth -->
 - PII is masked on the server unless the caller holds `users.view_pii`.
@@ -306,7 +306,7 @@ The app runs the OAuth 2.0 authorization code flow itself over `HttpClient`, not
 Every endpoint that needs authority declares `[RequirePermission]` with an atomic permission such as `users.view`, `users.manage` or `roles.manage`.
 
 - **One check.** `PermissionEvaluator` (Application layer) alone decides whether held permissions cover a required one; the policy handler, `IUserContext.HasPermission`, the escalation guard, the user assignment rule and role management delegate to it.
-- **The server decides.** The frontend uses the same claims for route guards, navigation and conditional rendering only.
+- **The server decides.** <!-- @feature frontend -->The frontend uses<!-- @end --><!-- @feature !frontend -->Clients may use<!-- @end --> the same claims for route guards, navigation and conditional rendering only.
 
 <!-- @feature admin -->
 ### Admin Actions on Users and Roles
@@ -405,7 +405,7 @@ Nobody outranks the Superuser, so the API never assigns it: operators come from 
 
 ## Input Validation
 
-The backend validates every request with FluentValidation, even when the frontend already did. Data Annotations on request DTOs flow into the OpenAPI spec.
+The backend validates every request with FluentValidation, even when <!-- @feature frontend -->the frontend<!-- @end --><!-- @feature !frontend -->a client<!-- @end --> already did. Data Annotations on request DTOs flow into the OpenAPI spec.
 
 ## Data Protection & Audit
 
@@ -437,7 +437,7 @@ The backend validates every request with FluentValidation, even when the fronten
 - **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
 <!-- @end -->
 <!-- @end -->
-- **Soft delete is opt-in.** `BaseEntity` gives entities you add soft-delete and audit fields (`CreatedAt/By`, `UpdatedAt/By`, `DeletedAt/By`) via an interceptor and query filter. No shipped entity uses it yet; users are hard-deleted and audit rows survive (no foreign key).
+- **Soft delete is opt-in.** `BaseEntity` gives entities you add soft-delete and audit fields (`CreatedAt/By`, `UpdatedAt/By`, `DeletedAt/By`)<!-- @feature auth --> via an interceptor and query filter<!-- @end --><!-- @feature !auth --> and a query filter; nothing fills the audit fields yet, so add a `SaveChangesInterceptor` that sets them through the change tracker before relying on them<!-- @end -->. No shipped entity uses it yet<!-- @feature auth -->; users are hard-deleted<!-- @end --><!-- @feature auth+audit --> and audit rows survive (no foreign key)<!-- @end -->.
 - **Dev config stripping.** `appsettings.Development.json` and `appsettings.Testing.json` are excluded from production Docker images.
 
 <!-- @feature auth -->
@@ -701,7 +701,7 @@ Rules across them:
 
 - **One operator test.** `RoleAuthorityRules.IsPlatformOperatorRole` (`Platform` scope and `GrantsAllPermissions`) is the only definition; `GrantsAllPermissions` alone grants nothing.
 - **Scopes are asymmetric.** A platform permission is effective only on a platform role; a tenant permission works on either. Platform scope stays global; tenant scope becomes per tenant.
-- **Wildcard.** `*` is synthesized only for the operator role and never stored. Only the access token carries it: `/users/me` expands it and no role response contains it, so the frontend's exact-match check never sees it.
+- **Wildcard.** `*` is synthesized only for the operator role and never stored. Only the access token carries it: `/users/me` expands it and no role response contains it, so <!-- @feature frontend -->the frontend's<!-- @end --><!-- @feature !frontend -->a client's<!-- @end --> exact-match check never sees it.
 - **Rank.** A user's rank is the highest across all their roles, platform and tenant, and every comparison reads it.
 <!-- @feature admin -->
 - **User audit trail.** `GET /api/v1/admin/users/{id}/audit` (`users.view`) returns 404 (`admin_user_not_found`) for an unknown or deleted user, always allows your own trail, and otherwise requires a rank strictly above the user's (403, `admin_hierarchy_insufficient`).
