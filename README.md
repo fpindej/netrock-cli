@@ -8,7 +8,7 @@
 
 ## What it does
 
-You pick a project name and the features you want. You get a .NET 10 Clean Architecture API, optionally with a SvelteKit frontend, that builds and passes its tests. The output matches what you would get by cloning netrock and running its `init.sh`, minus the features you left out. Nothing is uploaded: generation happens client-side. The web generator uses netrock's default base port, 13000; the local CLI lets you pick another.
+You pick a project name, a base port and the features you want. You get a .NET 10 Clean Architecture API, optionally with a SvelteKit frontend, that builds and passes its tests. The output matches what you would get by cloning netrock and running its `init.sh`, minus the features you left out. Nothing is uploaded: generation happens client-side.
 
 The current templates track **netrock v1.6.1**.
 
@@ -16,7 +16,7 @@ The current templates track **netrock v1.6.1**.
 
 ### Web (recommended)
 
-Visit **[netrock.dev](https://netrock.dev)**: pick a preset or individual features, browse the generated files, download the ZIP.
+Visit **[netrock.dev](https://netrock.dev)**: pick a preset or individual features, browse the generated files, download the ZIP. The page works on phones and desktops, the configuration lives in the URL so you can share it, and the site loads no third-party resources.
 
 ### CLI (local)
 
@@ -139,7 +139,7 @@ CI runs the core tests, the web checks and a matrix of presets and feature combi
 netrock-cli/
   packages/
     core/        Pure TypeScript engine: feature graph, manifests, marker processor, naming, ports, secrets
-    web/         SvelteKit static site (netrock.dev)
+    web/         SvelteKit static site (netrock.dev): generator workbench, FAQ, why, changelog and Atom feed
   scripts/
     generate.ts      interactive CLI
     generate-ci.ts   non-interactive generation for CI
