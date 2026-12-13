@@ -31,6 +31,7 @@
 				<input
 					type="radio"
 					name="architecture"
+					value={option.frontend ? 'frontend' : 'api'}
 					checked={value === option.frontend}
 					class="sr-only"
 					onchange={() => onchange(option.frontend)}
