@@ -17,7 +17,9 @@ test.describe('desktop', () => {
 		await page.goto('/');
 		const box = await page.locator('#download').boundingBox();
 		expect(box).not.toBeNull();
-		expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(720);
+		const bottom = (box?.y ?? 0) + (box?.height ?? 0);
+		test.info().annotations.push({ type: 'download-bottom', description: String(bottom) });
+		expect(bottom).toBeLessThan(720);
 	});
 
 	test('the downloaded ZIP matches generateProject for Full, Acme, port 14000', async ({

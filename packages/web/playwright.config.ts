@@ -13,7 +13,7 @@ export default defineConfig({
 		acceptDownloads: true
 	},
 	webServer: {
-		command: `node scripts/serve-build.ts ${port}`,
+		command: `pnpm exec tsx scripts/serve-build.ts ${port}`,
 		url: `http://127.0.0.1:${port}/`,
 		reuseExistingServer: !process.env.CI
 	}

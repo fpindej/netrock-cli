@@ -2,7 +2,7 @@
  * Serves packages/web/build the way nginx.conf does: try $uri, $uri.html and $uri/index.html,
  * otherwise answer 404 with 404.html. Used by the Playwright smoke tests.
  *
- * Usage: node scripts/serve-build.ts [port]
+ * Usage: pnpm exec tsx scripts/serve-build.ts [port]
  */
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
