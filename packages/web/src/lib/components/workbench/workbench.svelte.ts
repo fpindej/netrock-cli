@@ -239,13 +239,14 @@ class WorkbenchState {
 		};
 	}
 
-	/** Announces engine status changes once. */
+	/**
+	 * Announces that the templates loaded, once. A load error needs no announcement:
+	 * the panel shows it in a `role="alert"` next to the Download button.
+	 */
 	onEngineStatus(status: typeof engine.status): void {
 		if (status === 'ready' && !this.#announcedReady) {
 			this.#announcedReady = true;
 			announcer.say('Templates loaded. Exact counts shown.');
-		} else if (status === 'error') {
-			announcer.say('Could not load templates.');
 		}
 	}
 
@@ -334,8 +335,8 @@ class WorkbenchState {
 		this.reveal = { name: true, port: true, superuser: true };
 		const invalid = this.#firstInvalid();
 		if (invalid) {
+			// Spoken by the role="alert" message next to the button, not the live region
 			this.blockMessage = invalid.message;
-			announcer.say(invalid.message);
 			if (invalid.field !== 'project-name') this.advancedOpen = true;
 			if (this.wide) this.tab = 'project';
 			await tick();
