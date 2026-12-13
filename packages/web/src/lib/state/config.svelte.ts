@@ -212,6 +212,7 @@ export class GeneratorConfigState {
 	}
 
 	applyPreset(id: PresetId): void {
+		if (this.presetId === id) return;
 		const preset = presetSelection(id);
 		this.#snapshot(`${id.charAt(0).toUpperCase()}${id.slice(1)} preset`);
 		this.selected = preset.selected;
@@ -263,8 +264,11 @@ export class GeneratorConfigState {
 
 	setAllOptions(featureId: FeatureId, all: boolean): void {
 		const ids = getFeature(featureId)?.options?.map((o) => o.id) ?? [];
+		const next = new Set(all ? ids : []);
+		const current = this.optionsFor(featureId);
+		if (next.size === current.size && [...next].every((o) => current.has(o))) return;
 		this.#snapshot(`${featureName(featureId)} options changed`);
-		this.options = new Map(this.options).set(featureId, new Set(all ? ids : []));
+		this.options = new Map(this.options).set(featureId, next);
 	}
 
 	/** Applies a whole configuration, e.g. from a share link. Not undoable. */
