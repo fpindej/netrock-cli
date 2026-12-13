@@ -93,6 +93,21 @@ describe.each(combos)('generated output: $name', ({ features, options }) => {
 		return project;
 	}
 
+	it('renders appsettings files as strict JSON', () => {
+		const invalid = generate()
+			.files.filter((f) => /(^|\/)appsettings(\.\w+)?\.json$/.test(f.path))
+			.filter((f) => {
+				try {
+					JSON.parse(f.content);
+					return false;
+				} catch {
+					return true;
+				}
+			})
+			.map((f) => f.path);
+		expect(invalid).toEqual([]);
+	});
+
 	it('leaves no {INIT_ placeholder', () => {
 		const offenders = generate()
 			.files.filter((f) => f.content.includes('{INIT_'))

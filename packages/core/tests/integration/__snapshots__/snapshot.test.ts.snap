@@ -1523,7 +1523,7 @@ exports[`convergence file snapshots > appsettings.Testing.json > core-only 1`] =
     "Global": {
       "PermitLimit": 10000,
       "Window": "00:00:10"
-    },
+    }
   },
   "Hosting": {
     "ForceHttps": false
@@ -1534,7 +1534,7 @@ exports[`convergence file snapshots > appsettings.Testing.json > core-only 1`] =
       "https://test.example.com"
     ],
     "PolicyName": "DefaultCorsPolicy"
-  },
+  }
 }
 "
 `;
@@ -1622,7 +1622,7 @@ exports[`convergence file snapshots > appsettings.Testing.json > minimal (core +
   "Authentication": {
     "Jwt": {
       "Key": "ThisIsATestOnlyJwtSigningKeyThatIsAtLeast64CharactersLongForTests!"
-    },
+    }
   },
   "ConnectionStrings": {
     "Database": "Host=localhost;Database=test_db;Username=test;Password=test"
@@ -1646,7 +1646,7 @@ exports[`convergence file snapshots > appsettings.Testing.json > minimal (core +
     "Sensitive": {
       "PermitLimit": 10000,
       "Window": "00:00:10"
-    },
+    }
   },
   "Hosting": {
     "ForceHttps": false
@@ -1657,7 +1657,7 @@ exports[`convergence file snapshots > appsettings.Testing.json > minimal (core +
       "https://test.example.com"
     ],
     "PolicyName": "DefaultCorsPolicy"
-  },
+  }
 }
 "
 `;
@@ -1686,7 +1686,7 @@ exports[`convergence file snapshots > appsettings.json > core-only 1`] = `
       "Window": "00:01:00",
       "QueueLimit": 0,
       "QueueProcessingOrder": "OldestFirst"
-    },
+    }
   },
   "Cors": {
     "AllowAllOrigins": false,

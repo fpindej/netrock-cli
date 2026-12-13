@@ -97,3 +97,23 @@ function matchStart(line: string): string | null {
 function matchEnd(line: string): boolean {
 	return MARKER_PATTERNS.some((pattern) => pattern.end.test(line));
 }
+
+/**
+ * Removes a comma left dangling before a closing `}` or `]` once a gated last
+ * entry of a JSON object or array was dropped. Line-based: a line ending in `,`
+ * whose next non-blank line starts with `}` or `]` loses that comma.
+ *
+ * @param content - Processed JSON content
+ * @returns The content with dangling commas removed
+ */
+export function removeDanglingJsonCommas(content: string): string {
+	const lines = content.split('\n');
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i] ?? '';
+		if (!/,\s*$/.test(line)) continue;
+		let next = i + 1;
+		while (next < lines.length && (lines[next] ?? '').trim() === '') next++;
+		if (/^\s*[}\]]/.test(lines[next] ?? '')) lines[i] = line.replace(/,(\s*)$/, '$1');
+	}
+	return lines.join('\n');
+}

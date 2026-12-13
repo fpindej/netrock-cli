@@ -8,7 +8,7 @@ import type {
 import type { FeatureId } from '../features/types.js';
 import { getManifests } from '../features/manifest.js';
 import { featureDefinitions } from '../features/definitions.js';
-import { processTemplate } from './processor.js';
+import { processTemplate, removeDanglingJsonCommas } from './processor.js';
 import { deriveNames, substituteNamespace, substitutePathNamespace } from './naming.js';
 import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
 import { resolvePorts, substitutePlaceholders, DEFAULT_SUPERUSER } from './placeholders.js';
@@ -65,6 +65,7 @@ export function generateProject(config: GeneratorConfig, source: TemplateSource)
 
 		// Process conditional markers if this is a templated file
 		let content = templated ? processTemplate(rawContent, enabledTags) : rawContent;
+		if (templated && path.endsWith('.json')) content = removeDanglingJsonCommas(content);
 
 		// Substitute namespace placeholders
 		content = substituteNamespace(content, names);

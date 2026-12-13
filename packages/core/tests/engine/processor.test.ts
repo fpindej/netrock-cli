@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { processTemplate } from '../../src/engine/processor.js';
+import { processTemplate, removeDanglingJsonCommas } from '../../src/engine/processor.js';
 import type { FeatureId } from '../../src/features/types.js';
 
 const enabled = new Set<FeatureId>(['core', 'auth', 'audit']);
@@ -172,5 +172,19 @@ describe('processTemplate', () => {
 			'a<!-- @feature auth+!jobs --> no jobs<!-- @end -->'
 		].join('\n');
 		expect(processTemplate(input, enabled)).toBe(['both', 'a no jobs'].join('\n'));
+	});
+});
+
+describe('removeDanglingJsonCommas', () => {
+	it('drops a comma left before a closing brace or bracket', () => {
+		const input = ['{', '  "a": 1,', '', '  "b": [1,', '  ],', '}'].join('\n');
+		expect(removeDanglingJsonCommas(input)).toBe(
+			['{', '  "a": 1,', '', '  "b": [1', '  ]', '}'].join('\n')
+		);
+	});
+
+	it('keeps commas between entries', () => {
+		const input = ['{', '  "a": 1,', '  "b": 2', '}'].join('\n');
+		expect(removeDanglingJsonCommas(input)).toBe(input);
 	});
 });
