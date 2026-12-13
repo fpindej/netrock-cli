@@ -1,5 +1,5 @@
 ---
-description: Add or change an API operation - a new controller action, request/response DTO, validator, mapper or service method behind an endpoint under src/backend/MyProject.WebApi/Features/. Covers the layer chain, test fixtures, audit, rate limit and type regeneration couplings.
+description: Add or change an API operation - a new controller action, request/response DTO, validator, mapper or service method behind an endpoint under src/backend/MyProject.WebApi/Features/. Covers <!-- @feature admin+frontend -->the layer chain, test fixtures, audit, rate limit and type regeneration couplings<!-- @end --><!-- @feature admin+!frontend -->the layer chain, test fixtures, audit and rate limit couplings<!-- @end --><!-- @feature !admin -->the layer chain and its couplings<!-- @end --><!-- @feature !admin+auth --> (test fixtures<!-- @end --><!-- @feature !admin+auth+audit -->, audit<!-- @end --><!-- @feature !admin+!auth+audit --> (audit<!-- @end --><!-- @feature !admin+auth+frontend -->, type regeneration<!-- @end --><!-- @feature !admin+!auth+audit+frontend -->, type regeneration<!-- @end --><!-- @feature !admin+!auth+!audit+frontend --> (type regeneration<!-- @end --><!-- @feature !admin+auth -->)<!-- @end --><!-- @feature !admin+!auth+audit -->)<!-- @end --><!-- @feature !admin+!auth+!audit+frontend -->)<!-- @end -->.
 user-invocable: true
 ---
 

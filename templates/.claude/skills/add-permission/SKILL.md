@@ -1,6 +1,6 @@
 <!-- @feature auth -->
 ---
-description: Add or move a permission - a new constant in AppPermissions.cs, a permission-gated endpoint, a permission-gated admin page, or moving a permission between tenant and platform scope. Covers the backend constant, scope pin tests, default grants and the frontend mirror.
+description: Add or move a permission - a new constant in AppPermissions.cs, a permission-gated endpoint<!-- @feature admin+frontend -->, a permission-gated admin page<!-- @end -->, or moving a permission between tenant and platform scope. Covers the backend constant, scope pin tests<!-- @feature !frontend --> and default grants<!-- @end --><!-- @feature frontend -->, default grants and the frontend mirror<!-- @end -->.
 user-invocable: true
 ---
 
@@ -65,8 +65,8 @@ Copy the closest existing class: `AppPermissions.Roles` (Tenant) in `src/backend
 - The role editor (`$lib/components/admin/RolePermissionEditor.svelte`) shows raw permission strings; there are no per-permission i18n labels yet. If the task asks for labels, add them for every permission in every locale and use them wherever permissions are shown, not just for the new one.
 - For a gated admin page, follow /new-page (`.claude/skills/new-page/SKILL.md`). The coupling that belongs to this skill: the page's `adminRoutes` `scope` must equal the permission class's `[PermissionScope]`. `routes.test.ts` parses `AppPermissions.cs` and fails on a mismatch, so a scope change moves the page to the other section too. The page also needs `ContentHeader.svelte` breadcrumb entries, which are not type-checked.
 <!-- @end -->
-
 <!-- @end -->
+
 ## Couplings outside src/
 
 <!-- @feature frontend -->

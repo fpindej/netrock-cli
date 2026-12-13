@@ -1,5 +1,5 @@
 ---
-description: Add a setting, secret, environment variable or typed options class - a new appsettings section or key, an Options class with validation, an AppHost WithEnvironment wiring, or a frontend server env value in .env.example / server.ts.
+description: Add a setting, secret, environment variable or typed options class - a new appsettings section or key, an Options class with validation<!-- @feature !frontend --> or an AppHost WithEnvironment wiring<!-- @end --><!-- @feature frontend -->, an AppHost WithEnvironment wiring, or a frontend server env value in .env.example / server.ts<!-- @end -->.
 user-invocable: true
 ---
 
