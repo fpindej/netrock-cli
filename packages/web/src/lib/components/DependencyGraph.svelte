@@ -40,7 +40,7 @@
 		email: 'SMTP service with Liquid templates. Standalone or auto-included with Auth',
 		auth: 'JWT login, registration, email verification, password reset, user profile',
 		audit: 'Append-only event log for security-sensitive actions',
-		'file-storage': 'S3/MinIO abstraction for file uploads',
+		'file-storage': 'S3-compatible storage for file uploads',
 		jobs: 'Hangfire background processing with PostgreSQL storage',
 		claude: 'CLAUDE.md, agents, lifecycle hooks for AI-assisted dev',
 		'2fa': 'TOTP-based two-factor with recovery codes',

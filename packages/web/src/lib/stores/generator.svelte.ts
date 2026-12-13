@@ -83,7 +83,7 @@ function computeNotes(features: Set<FeatureId>): FeatureNote[] {
 		notes.push({
 			title: 'Storage without avatars',
 			message:
-				'S3/MinIO file storage is available for custom use. Add Avatar Uploads for built-in profile image handling.'
+				'S3-compatible file storage is available for custom use. Add Avatar Uploads for built-in profile image handling.'
 		});
 	}
 
