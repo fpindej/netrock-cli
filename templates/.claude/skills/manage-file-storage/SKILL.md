@@ -81,7 +81,7 @@ Traps in `src/backend/MyProject.Infrastructure/Features/FileStorage/Extensions/S
 <!-- @feature avatars -->
 **Tests:** `UsersControllerTests`, `ImageProcessingServiceTests`, `FileStorageOptionsValidationTests`, the `HasAvatar` fields in `ResponseContracts`<!-- @feature admin -->, `AdminMapperPiiTests`, `UserServiceTests` and `AdminServiceTests`<!-- @end --><!-- @feature !admin --> and `UserServiceTests`<!-- @end -->.
 <!-- @end -->
-<!-- @feature !avatars -->
+<!-- @feature auth+!avatars -->
 **Tests:** `FileStorageOptionsValidationTests`.
 <!-- @end -->
 

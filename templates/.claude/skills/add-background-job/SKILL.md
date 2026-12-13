@@ -12,7 +12,7 @@ Paths below are under `src/backend/MyProject.Infrastructure/Features/`.
 Copy `Jobs/RecurringJobs/ExpiredRefreshTokenCleanupJob.cs` (contract documented in `Jobs/IRecurringJobDefinition.cs`) and its test `src/backend/tests/MyProject.Component.Tests/Services/ExpiredRefreshTokenCleanupJobTests.cs`.
 <!-- @end -->
 <!-- @feature !auth -->
-Implement `Jobs/IRecurringJobDefinition.cs` (the contract is documented there) and add a component test under `src/backend/tests/MyProject.Component.Tests/Services/`.
+Implement `Jobs/IRecurringJobDefinition.cs` (the contract is documented there).
 <!-- @end -->
 
 - Register it in `AddJobScheduling` (`Jobs/Extensions/ServiceCollectionExtensions.cs`) next to the existing jobs: `AddScoped<TJob>()` plus `AddScoped<IRecurringJobDefinition>(sp => sp.GetRequiredService<TJob>())`. These registrations come after the early `return` for `!options.Enabled`, so they only exist when scheduling is on. `UseJobScheduling()` discovers them.
