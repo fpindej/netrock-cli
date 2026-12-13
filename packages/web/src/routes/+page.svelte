@@ -2,12 +2,12 @@
 	import { tick, onMount } from 'svelte';
 	import { animate, stagger } from 'animejs';
 	import { zipSync, strToU8, type Zippable } from 'fflate';
-	import Header from '$lib/components/Header.svelte';
-	import WizardProgress from '$lib/components/WizardProgress.svelte';
-	import NameStep from '$lib/components/NameStep.svelte';
-	import StackStep from '$lib/components/StackStep.svelte';
-	import ReviewStep from '$lib/components/ReviewStep.svelte';
-	import { generator } from '$lib/stores/generator.svelte';
+	import Header from '#lib/components/Header.svelte';
+	import WizardProgress from '#lib/components/WizardProgress.svelte';
+	import NameStep from '#lib/components/NameStep.svelte';
+	import StackStep from '#lib/components/StackStep.svelte';
+	import ReviewStep from '#lib/components/ReviewStep.svelte';
+	import { generator } from '#lib/stores/generator.svelte.ts';
 
 	let currentStep = $state(0);
 	let mainEl: HTMLDivElement;

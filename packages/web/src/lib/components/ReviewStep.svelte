@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { generator } from '$lib/stores/generator.svelte';
+	import { generator } from '#lib/stores/generator.svelte.ts';
 	import { zipSync, strToU8, type Zippable } from 'fflate';
 	import FileTree from './FileTree.svelte';
 	import AnimatedNumber from './AnimatedNumber.svelte';

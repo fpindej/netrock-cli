@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { generator } from '$lib/stores/generator.svelte';
+	import { generator } from '#lib/stores/generator.svelte.ts';
 	import { onMount } from 'svelte';
 	import { animate, stagger } from 'animejs';
 	import type { FeatureId } from '@netrock/core';

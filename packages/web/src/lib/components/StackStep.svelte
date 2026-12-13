@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { generator } from '$lib/stores/generator.svelte';
+	import { generator } from '#lib/stores/generator.svelte.ts';
 	import FeatureCard from './FeatureCard.svelte';
 	import DependencyGraph from './DependencyGraph.svelte';
 

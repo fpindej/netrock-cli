@@ -1,3 +1,4 @@
+import adapter from '@sveltejs/adapter-static';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,8 +85,11 @@ function netrockTemplates(): Plugin {
 }
 
 export default defineConfig({
-	define: {
-		__APP_VERSION__: JSON.stringify(pkg.version)
-	},
-	plugins: [tailwindcss(), netrockChangelog(), netrockTemplates(), sveltekit()]
+	define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+	plugins: [
+		tailwindcss(),
+		netrockChangelog(),
+		netrockTemplates(),
+		sveltekit({ adapter: adapter({ fallback: '404.html' }) })
+	]
 });

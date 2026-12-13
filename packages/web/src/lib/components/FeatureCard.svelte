@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { generator } from '$lib/stores/generator.svelte';
+	import { generator } from '#lib/stores/generator.svelte.ts';
 	import type { Feature } from '@netrock/core';
 
 	interface Props {
