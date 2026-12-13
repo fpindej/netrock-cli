@@ -123,8 +123,9 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 <!-- @end -->
 ## Logging
 
-- Serilog reaches OpenTelemetry through `writeToProviders: true`; never add `Serilog.Sinks.OpenTelemetry` (duplicates) or another logger provider. `Program.cs` calls `ClearProviders()` before `AddServiceDefaults` (later would drop the OTEL provider). `LoggerProviderTests` enforces.
+- Serilog reaches OpenTelemetry through `writeToProviders: true`; never add `Serilog.Sinks.OpenTelemetry` (duplicates) or another logger provider. `Program.cs` calls `ClearProviders()` before `AddServiceDefaults` (later would drop the OTEL provider).<!-- @feature auth --> `LoggerProviderTests` enforces.<!-- @end -->
 - `Serilog.Log` is the console-only bootstrap logger (`preserveStaticLogger: true`); only `Program.cs` writes to it (`BootstrapLoggerTests`). Elsewhere use `ILogger<T>` or DI `Serilog.ILogger`.
+<!-- @feature auth -->
 <!-- @feature jobs -->
 <!-- @feature audit -->
 - `RequestLogEnrichmentMiddleware` and the job dispatcher tag `UserId`/`ActorScope` via the `LogPropertyNames`/`ActorScopes` constants. Never an email or username in `LogContext`/`IDiagnosticContext`. A template's `{UserId}` overrides the context value, so `{UserId}` is only the actor; other users are `{TargetUserId}` (actor `{CallerUserId}`), the audit service uses `{AuditUserId}`. `LogTemplateTests` pins who may name `{UserId}`.
@@ -139,6 +140,15 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 <!-- @end -->
 <!-- @feature !audit -->
 - `RequestLogEnrichmentMiddleware` tags `UserId`/`ActorScope` via the `LogPropertyNames`/`ActorScopes` constants. Never an email or username in `LogContext`/`IDiagnosticContext`. A template's `{UserId}` overrides the context value, so `{UserId}` is only the actor; other users are `{TargetUserId}` (actor `{CallerUserId}`). `LogTemplateTests` pins who may name `{UserId}`.
+<!-- @end -->
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !auth -->
+<!-- @feature jobs -->
+- The job dispatcher tags `ActorScope` via the `LogPropertyNames`/`ActorScopes` constants. Never an email or username in `LogContext`/`IDiagnosticContext`.
+<!-- @end -->
+<!-- @feature !jobs -->
+- Log context properties use the `LogPropertyNames`/`ActorScopes` constants. Never an email or username in `LogContext`/`IDiagnosticContext`.
 <!-- @end -->
 <!-- @end -->
 
