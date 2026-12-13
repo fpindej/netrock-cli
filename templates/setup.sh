@@ -144,23 +144,6 @@ version_ge() {
     [ "$3" -ge "$6" ]
 }
 
-# The final commit stages everything, so unrelated edits must not be pending.
-check_clean_tree() {
-    local st n
-    if ! st=$(git status --porcelain --untracked-files=normal 2>/dev/null); then
-        bad 'Working tree status could not be read'
-        hint 'Check it with: git status'
-        return 0
-    fi
-    if [ -z "$st" ]; then
-        ok 'Working tree is clean'
-        return 0
-    fi
-    n=$(printf '%s\n' "$st" | wc -l | tr -d ' ')
-    bad "Working tree has uncommitted changes ($n paths)"
-    hint 'Fix: commit or stash them (git stash -u), or pass --no-commit. Ignored files are fine.'
-}
-
 check_git() {
     local top prefix uname uemail
     if ! command -v git >/dev/null 2>&1; then
@@ -196,9 +179,6 @@ check_git() {
         if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
             REPO_STATE='ok'
             ok "Git repository (HEAD $(git rev-parse --short HEAD 2>/dev/null))"
-            if [ "$NO_COMMIT" = 0 ]; then
-                check_clean_tree
-            fi
         else
             REPO_STATE='empty'
             warn 'Repository has no commits: setup will create a baseline commit first'
@@ -604,18 +584,49 @@ step_cleanup() {
     step_ok
 }
 
+# The init commit holds only what setup changed (the migration and the removed setup
+# scripts), so unrelated edits or untracked files in the tree never ride along.
+COMMIT_PATHS=()
+COMMIT_STATE=''
+
+collect_commit_paths() {
+    local p
+    COMMIT_PATHS=()
+    for p in "src/backend/$NAME.Infrastructure/Persistence/Migrations" setup.sh setup.ps1; do
+        if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+            COMMIT_PATHS+=("$p")
+        fi
+    done
+}
+
 commit_help() {
+    local paths
+    paths=$(quote_command "${COMMIT_PATHS[@]}")
     printf '%s\n' \
         "$NAME is set up but not committed: git commit failed." \
         'Fix the cause (for example unlock your signing key), then run:' \
-        '  git add -A' \
-        "  git commit -m \"chore: initialize $NAME\""
+        "  git add -A -- $paths" \
+        "  git commit -m \"chore: initialize $NAME\" -- $paths"
 }
 
 step_commit() {
     step_begin commit
-    if ! run git add -A || ! run git commit -q -m "chore: initialize $NAME"; then
-        fail 11 "$(commit_help)"
+    collect_commit_paths
+    if [ "${#COMMIT_PATHS[@]}" -eq 0 ]; then
+        COMMIT_STATE='nothing'
+        step_ok
+        return 0
+    fi
+    run git add -A -- "${COMMIT_PATHS[@]}" || fail 11 "$(commit_help)"
+    if git diff --cached --quiet -- "${COMMIT_PATHS[@]}" 2>/dev/null; then
+        COMMIT_STATE='nothing'
+        step_ok
+        return 0
+    fi
+    run git commit -q -m "chore: initialize $NAME" -- "${COMMIT_PATHS[@]}" || fail 11 "$(commit_help)"
+    COMMIT_STATE='done'
+    if [ -n "$(git status --porcelain --untracked-files=normal 2>/dev/null)" ]; then
+        COMMIT_STATE='partial'
     fi
     step_ok
 }
@@ -668,8 +679,13 @@ summary() {
         out '  Commit      skipped (no git repository of its own)'
     elif [ "$NO_COMMIT" = 1 ]; then
         out '  Commit      not committed (--no-commit): review with git status, then commit'
+    elif [ "$COMMIT_STATE" = nothing ]; then
+        out '  Commit      nothing to commit'
     else
         out "  Commit      $(git rev-parse --short HEAD 2>/dev/null) chore: initialize $NAME"
+        if [ "$COMMIT_STATE" = partial ]; then
+            out '              Other uncommitted changes were left out: review them with git status'
+        fi
     fi
     out ''
     out 'Start the app (Docker must be running):'

@@ -303,23 +303,6 @@ function Invoke-Logged {
 $script:RepoState = ''
 $script:UseGit = $true
 
-# The final commit stages everything, so unrelated edits must not be pending.
-function Test-CleanTree {
-    $st = Invoke-Quiet 'git' @('status', '--porcelain', '--untracked-files=normal')
-    if ($st.Code -ne 0) {
-        Write-Bad 'Working tree status could not be read'
-        Write-Hint 'Check it with: git status'
-        return
-    }
-    $paths = @($st.Out -split "`n" | Where-Object { $_.Trim() })
-    if ($paths.Count -eq 0) {
-        Write-Ok 'Working tree is clean'
-        return
-    }
-    Write-Bad ('Working tree has uncommitted changes ({0} paths)' -f $paths.Count)
-    Write-Hint 'Fix: commit or stash them (git stash -u), or pass -NoCommit. Ignored files are fine.'
-}
-
 function Test-Git {
     $v = Invoke-Quiet 'git' @('--version')
     if ($v.Code -ne 0) {
@@ -358,7 +341,6 @@ function Test-Git {
         if ($head.Code -eq 0) {
             $script:RepoState = 'ok'
             Write-Ok ('Git repository (HEAD {0})' -f $head.Out.Trim())
-            if (-not $NoCommit) { Test-CleanTree }
         }
         else {
             $script:RepoState = 'empty'
@@ -687,16 +669,34 @@ function Invoke-CleanupStep {
     }
 }
 
-function Invoke-CommitStep {
-    $failed = (Invoke-Logged 'git' @('add', '-A')) -ne 0
-    if (-not $failed) { $failed = (Invoke-Logged 'git' @('commit', '-q', '-m', ('chore: initialize {0}' -f $script:Name))) -ne 0 }
-    if ($failed) {
-        Stop-Setup 11 @(
-            ('{0} is set up but not committed: git commit failed.' -f $script:Name),
-            'Fix the cause (for example unlock your signing key), then run:',
-            '  git add -A',
-            ('  git commit -m "chore: initialize {0}"' -f $script:Name))
+# The init commit holds only what setup changed (the migration and the removed setup
+# scripts), so unrelated edits or untracked files in the tree never ride along.
+$script:CommitState = ''
+
+function Get-CommitPaths {
+    $paths = @()
+    foreach ($p in @(('src/backend/{0}.Infrastructure/Persistence/Migrations' -f $script:Name), 'setup.sh', 'setup.ps1')) {
+        if ((Test-Path -LiteralPath (Join-Path $script:Root $p)) -or (Invoke-Quiet 'git' @('ls-files', '--error-unmatch', '--', $p)).Code -eq 0) {
+            $paths += $p
+        }
     }
+    return , $paths
+}
+
+function Invoke-CommitStep {
+    $paths = Get-CommitPaths
+    if ($paths.Count -eq 0) { $script:CommitState = 'nothing'; return }
+    $pathText = ConvertTo-ArgumentString $paths
+    $help = @(
+        ('{0} is set up but not committed: git commit failed.' -f $script:Name),
+        'Fix the cause (for example unlock your signing key), then run:',
+        ('  git add -A -- {0}' -f $pathText),
+        ('  git commit -m "chore: initialize {0}" -- {1}' -f $script:Name, $pathText))
+    if ((Invoke-Logged 'git' (@('add', '-A', '--') + $paths)) -ne 0) { Stop-Setup 11 $help }
+    if ((Invoke-Quiet 'git' (@('diff', '--cached', '--quiet', '--') + $paths)).Code -eq 0) { $script:CommitState = 'nothing'; return }
+    if ((Invoke-Logged 'git' (@('commit', '-q', '-m', ('chore: initialize {0}' -f $script:Name), '--') + $paths)) -ne 0) { Stop-Setup 11 $help }
+    $script:CommitState = 'done'
+    if ((Invoke-Quiet 'git' @('status', '--porcelain', '--untracked-files=normal')).Out.Trim()) { $script:CommitState = 'partial' }
 }
 
 function Write-Summary {
@@ -709,7 +709,11 @@ function Write-Summary {
     if ($NoBuild) { Write-Text '  Tests       skipped (-NoBuild)' } else { Write-Text '  Tests       passed' }
     if (-not $script:UseGit) { Write-Text '  Commit      skipped (no git repository of its own)' }
     elseif ($NoCommit) { Write-Text '  Commit      not committed (-NoCommit): review with git status, then commit' }
-    else { Write-Text ('  Commit      {0} chore: initialize {1}' -f (Invoke-Quiet 'git' @('rev-parse', '--short', 'HEAD')).Out.Trim(), $script:Name) }
+    elseif ($script:CommitState -eq 'nothing') { Write-Text '  Commit      nothing to commit' }
+    else {
+        Write-Text ('  Commit      {0} chore: initialize {1}' -f (Invoke-Quiet 'git' @('rev-parse', '--short', 'HEAD')).Out.Trim(), $script:Name)
+        if ($script:CommitState -eq 'partial') { Write-Text '              Other uncommitted changes were left out: review them with git status' }
+    }
     Write-Text ''
     Write-Text 'Start the app (Docker must be running):'
     Write-Text ('  dotnet run --project src/backend/{0}.AppHost' -f $script:Name)
