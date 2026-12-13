@@ -338,12 +338,12 @@ Files that are frequently referenced in impact tables above. For anything not li
 
 ```
 src/backend/MyProject.{Layer}/
-  Shared:          Result.cs, Error.cs, ErrorType.cs, ErrorMessages.cs, PhoneNumberHelper.cs, PiiMasker.cs
+  Shared:          Result.cs, Error.cs, ErrorType.cs, ErrorMessages.cs, PhoneNumberHelper.cs<!-- @feature auth -->, PiiMasker.cs<!-- @end -->
   Domain:          Entities/{Entity}.cs
   Application:     Features/{Feature}/I{Feature}Service.cs
                    Features/{Feature}/Dtos/{Operation}Input.cs, {Entity}Output.cs
                    Features/{Feature}/Persistence/I{Feature}Repository.cs
-<!-- @feature email -->
+<!-- @feature auth -->
                    Features/Email/EmailTemplateNames.cs
 <!-- @end -->
 <!-- @feature auth -->
@@ -383,11 +383,15 @@ src/frontend/src/
   lib/components/   {feature}/{Name}.svelte + index.ts (barrel)
   lib/components/ui/{component}/  (shadcn - generated)
   lib/state/        {feature}.svelte.ts
+<!-- @feature auth -->
   lib/types/        index.ts (type aliases)
-  lib/utils/        ui.ts (cn()), permissions.ts, audit.ts, platform.ts, roles.ts, role-ladder.ts, role-placement.ts, role-drag.ts, role-position.ts, role-assignment.ts, jobs.ts, form-draft.ts
+<!-- @end -->
+  lib/utils/        ui.ts (cn())<!-- @feature auth -->, permissions.ts<!-- @end --><!-- @feature audit -->, audit.ts<!-- @end -->, platform.ts<!-- @feature admin -->, roles.ts, role-ladder.ts, role-placement.ts, role-drag.ts, role-position.ts, role-assignment.ts<!-- @end --><!-- @feature jobs -->, jobs.ts<!-- @end -->, form-draft.ts
   messages/         {locale}/*.json (core, dashboard, auth, admin, jobs, audit, 2fa, oauth, avatars)
   routes/(app)/     {feature}/+page.svelte, +page.server.ts
+<!-- @feature auth -->
   routes/(public)/  login/+page.svelte
+<!-- @end -->
   styles/           themes.css, tailwind.css, animations.css
 ```
 
@@ -430,15 +434,19 @@ src/backend/MyProject.WebApi/Features/Admin/
 src/backend/MyProject.Application/Features/Email/
   IEmailTemplateRenderer.cs                         Rendering interface (Render<TModel>)
   ITemplatedEmailSender.cs                          Safe render+send interface (SendSafeAsync)
+<!-- @feature auth -->
   Models/EmailTemplateModels.cs                     Model records (one per template)
   EmailTemplateNames.cs                             Template name constants (kebab-case)
+<!-- @end -->
   IEmailService.cs                                  Sending interface
   EmailMessage.cs                                   Message envelope DTO
 src/backend/MyProject.Infrastructure/Features/Email/
   Services/FluidEmailTemplateRenderer.cs            Fluid-based renderer (singleton, cached)
   Services/AllowListMemberAccessStrategy.cs         Restricts template member access to the email model types
   Services/TemplatedEmailSender.cs                  Render+send wrapper (swallows failures)
+<!-- @feature jobs -->
   Services/BackgroundEmailService.cs                Queues EmailDeliveryJob (Enabled + JobScheduling:Enabled)
+<!-- @end -->
   Services/SmtpEmailService.cs                      MailKit SMTP sender (direct when jobs disabled; job executor otherwise)
   Services/NoOpEmailService.cs                      Dev/test no-op sender (when disabled)
 <!-- @feature jobs -->
@@ -459,26 +467,22 @@ src/backend/MyProject.Infrastructure/Features/Email/
 src/backend/tests/
   MyProject.Unit.Tests/
     {Layer}/{ClassUnderTest}Tests.cs             Unit tests (pure logic)
+<!-- @feature auth -->
   MyProject.Component.Tests/
     Fixtures/TestDbContextFactory.cs             InMemory DbContext factory
-<!-- @feature auth -->
     Fixtures/IdentityMockHelpers.cs              UserManager/RoleManager mock setup
-<!-- @end -->
     Services/{Service}Tests.cs                   Service tests (mocked deps)
   MyProject.Api.Tests/
     Fixtures/CustomWebApplicationFactory.cs      WebApplicationFactory config
-<!-- @feature auth -->
     Fixtures/TestAuthHandler.cs                  Fake auth handler
-<!-- @end -->
     Fixtures/ProblemDetailsAssert.cs             Shared ProblemDetails (status/detail/code) assertions
     Fixtures/LogCaptureWebApplicationFactory.cs  Test host that captures every log event (CapturingLoggerProvider) and every record the OpenTelemetry provider exports (ExportedLogRecorder), raw request target set as Kestrel does
     Shared/ProblemFactoryTests.cs                ProblemFactory + code fallback tests
     Middlewares/ProblemDetailsCodeTests.cs       End-to-end `code` presence across the pipeline
-<!-- @feature auth -->
     Contracts/ResponseContracts.cs               Frozen response shapes for contract testing
-<!-- @end -->
     Controllers/{Controller}Tests.cs             HTTP integration tests
     Validators/{Validator}Tests.cs               FluentValidation tests
+<!-- @end -->
   MyProject.Architecture.Tests/
     DependencyTests.cs                           Layer dependency rules
     NamingConventionTests.cs                     Class naming enforcement
