@@ -164,7 +164,8 @@
 	class="workbench mx-auto max-w-[1440px] px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pt-6 lg:pb-24"
 >
 	<h2 id="configure-title" class="sr-only">Generator</h2>
-	<div class="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-8">
+	<div class="grid gap-10 lg:grid-cols-12 lg:gap-8">
+		<!-- The cell stretches to the feature column's height so the panel can stick inside it -->
 		<div class="min-w-0 lg:col-span-5">
 			<ProjectPanel />
 		</div>
