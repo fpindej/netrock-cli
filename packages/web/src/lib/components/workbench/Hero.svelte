@@ -10,7 +10,7 @@
 	const chips = ['.NET 10', 'Aspire 17', 'PostgreSQL', 'SvelteKit', 'Open source'];
 </script>
 
-<div class="mx-auto max-w-[1440px] px-4 pt-8 pb-6 sm:px-6 lg:px-8 lg:pt-4 lg:pb-2">
+<div class="mx-auto max-w-[1440px] px-4 pt-8 pb-6 sm:px-6 lg:px-8 lg:pt-6 lg:pb-2">
 	<div class="grid gap-x-10 gap-y-4 lg:grid-cols-12 lg:items-end">
 		<div class="min-w-0 lg:col-span-7">
 			<p class="text-text-muted font-mono text-label uppercase">
