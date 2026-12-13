@@ -72,10 +72,10 @@
 			<button
 				type="button"
 				onclick={onadd}
-				class="text-accent-text text-small inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 underline-offset-2 hover:underline focus-visible:underline pointer-coarse:min-h-11"
+				class="text-accent-text text-small inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 text-start underline-offset-2 hover:underline focus-visible:underline pointer-coarse:min-h-11"
 			>
 				<Icon name="plus" />
-				{addLabel}
+				<span>{addLabel}</span>
 			</button>
 		{/if}
 	</div>
