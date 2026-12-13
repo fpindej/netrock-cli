@@ -89,6 +89,13 @@
 		document.querySelector<HTMLInputElement>('input[name="preset"]:checked')?.focus();
 	}
 
+	/** The notice removes itself, so focus moves on to the name field. */
+	async function dismissNotice() {
+		workbench.notice = false;
+		await tick();
+		document.getElementById('project-name')?.focus();
+	}
+
 	async function backToSummary() {
 		workbench.view = 'summary';
 		await tick();
@@ -139,7 +146,7 @@
 				<button
 					type="button"
 					class="text-text-muted hover:text-text -m-2 inline-flex size-8 shrink-0 items-center justify-center rounded-control pointer-coarse:size-11"
-					onclick={() => (workbench.notice = false)}
+					onclick={dismissNotice}
 				>
 					<Icon name="close" />
 					<span class="sr-only">Dismiss</span>
