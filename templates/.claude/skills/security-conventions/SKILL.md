@@ -53,7 +53,7 @@ Project-specific checks only. Backend authority, error and logging rules are in 
 - Failed-login lockout must never block refresh (anyone could log a victim out).
 - JWT signing key at least 64 characters (options validation enforces).
 
-## Audit and config
+## <!-- @feature audit -->Audit and config<!-- @end --><!-- @feature !audit -->Config<!-- @end -->
 
 <!-- @feature audit -->
 - Security-significant actions (login, logout, password, role and permission changes) are audited; metadata via `JsonSerializer.Serialize`, never interpolation.
