@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { animate } from 'animejs';
+	import { tweenNumber } from '#lib/motion.ts';
 
 	interface Props {
 		value: number;
@@ -7,30 +7,15 @@
 
 	let { value }: Props = $props();
 	let el: HTMLSpanElement;
-	let prev = 0;
-	let first = true;
+	let prev: number | null = null;
 
 	$effect(() => {
 		const target = value;
 		if (!el) return;
-		if (first) {
-			el.textContent = String(target);
-			prev = target;
-			first = false;
-			return;
-		}
-		if (prev === target) return;
-		const obj = { v: prev };
-		animate(obj, {
-			v: target,
-			duration: 500,
-			ease: 'outExpo',
-			onUpdate: () => {
-				if (el) el.textContent = String(Math.round(obj.v));
-			},
-			onComplete: () => {
-				prev = target;
-			}
+		const from = prev ?? target;
+		prev = target;
+		return tweenNumber(from, target, (v) => {
+			if (el) el.textContent = String(v);
 		});
 	});
 </script>
