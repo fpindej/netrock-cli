@@ -57,7 +57,8 @@ export function computeNotes(features: Set<FeatureId>): FeatureNote[] {
 	if (features.has('audit') && features.has('auth') && !features.has('admin')) {
 		notes.push({
 			id: 'audit-no-admin',
-			title: 'Audit events are stored but there is no screen to browse them.',
+			title:
+				"Users see their own activity, but there is no admin screen to browse everyone's audit events.",
 			text: '',
 			action: { label: 'Add Admin panel', addFeature: 'admin' }
 		});
