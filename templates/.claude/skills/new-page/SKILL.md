@@ -31,7 +31,7 @@ Route group: `(app)` holds the app shell pages.
 ## Page
 
 - `svelte:head` uses `m.meta_titleTemplate({ title: m.meta_<page>_title() })` and `m.meta_<page>_description()`.
-- Server data loads in `+page.server.ts` through `createApiClient(fetch, url.origin)`. Check `response.ok` and `throw error(response.status, getErrorMessage(apiError, m.serverError_*()))`. `user` comes from `await parent()`; do not return it again.
+- Server data loads in `+page.server.ts` through `createApiClient(fetch, url.origin)`. Check `response.ok` and `throw error(response.status, getErrorMessage(apiError, m.serverError_*()))`.<!-- @feature auth --> `user` comes from `await parent()`; do not return it again.<!-- @end -->
 <!-- @feature auth -->
 - New response schemas get a type alias in `src/frontend/src/lib/types/index.ts` after /gen-types (`.claude/skills/gen-types/SKILL.md`).
 <!-- @end -->
