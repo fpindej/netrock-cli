@@ -12,6 +12,9 @@
 
 	let { command, label }: Props = $props();
 
+	// Prefer wrapping after a slash, so narrow screens break paths between segments
+	let parts = $derived(command.split(/(?<=\/)/));
+
 	let status = $state<'idle' | 'copied' | 'selected'>('idle');
 	let pre: HTMLPreElement | undefined = $state();
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,7 +41,7 @@
 		<pre
 			bind:this={pre}
 			class="text-snippet text-text py-2.5 pr-12 pl-3 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] pointer-coarse:py-3 pointer-coarse:pr-14"><code
-				>{command}</code
+				>{#each parts as part, index (index)}{#if index > 0}<wbr />{/if}{part}{/each}</code
 			></pre>
 		<button
 			type="button"
