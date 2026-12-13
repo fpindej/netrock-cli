@@ -27,7 +27,7 @@ user-invocable: true
 Copy `src/backend/MyProject.Infrastructure/Features/Jobs/Options/JobSchedulingOptions.cs` and its registration in `AddJobScheduling` (`Features/Jobs/Extensions/ServiceCollectionExtensions.cs`). For nested sections or cross-field rules, copy `src/backend/MyProject.WebApi/Options/RateLimitingOptions.cs` (`[Required] [ValidateObjectMembers]` on nested objects, `IValidatableObject` for cross-field rules).
 <!-- @end -->
 <!-- @feature !jobs -->
-Copy `src/backend/MyProject.WebApi/Options/HostingOptions.cs` and its registration in `AddHostingConfiguration` (`WebApi/Extensions/HostingExtensions.cs`). For nested sections or cross-field rules, copy `src/backend/MyProject.WebApi/Options/RateLimitingOptions.cs` (`[Required] [ValidateObjectMembers]` on nested objects, `IValidatableObject` for cross-field rules).
+Copy `src/backend/MyProject.WebApi/Options/HostingOptions.cs` and its registration in `AddHostingOptions` (`WebApi/Extensions/HostingExtensions.cs`). For nested sections or cross-field rules, copy `src/backend/MyProject.WebApi/Options/RateLimitingOptions.cs` (`[Required] [ValidateObjectMembers]` on nested objects, `IValidatableObject` for cross-field rules).
 <!-- @end -->
 
 - Location: `Infrastructure/Features/{Feature}/Options/`<!-- @feature auth --> (top-level exceptions: `Infrastructure/Caching/Options`, `Infrastructure/Persistence/Options`)<!-- @end -->, or `WebApi/Options/` for WebApi-only config.
