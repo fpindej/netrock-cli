@@ -11,6 +11,7 @@ import {
 	deriveNames,
 	validateProjectName,
 	validateBasePort,
+	getNextSteps,
 	DEFAULT_BASE_PORT
 } from '@netrock/core';
 import { createFsSource, writeProject } from '@netrock/core/node';
@@ -174,26 +175,33 @@ async function main(): Promise<void> {
 	const repoRoot = resolve(import.meta.dirname!, '..');
 	const insideRepo = !relative(repoRoot, resolvedOutput).startsWith('..');
 	const cdPath = relative(process.cwd(), resolvedOutput) || '.';
+	const next = getNextSteps({ names: result.names, ports, features: effectiveSet });
+	const step = (id: 'setup' | 'run') => next.steps.find((s) => s.id === id);
+	const setup = step('setup');
+	const run = step('run');
+
 	console.log('\nNext steps:\n');
+	console.log(`  You need: ${next.prerequisites.map((p) => p.label).join(', ')}\n`);
 	console.log(`  cd ${cdPath.includes(' ') ? `"${cdPath}"` : cdPath}`);
-	if (insideRepo) {
-		console.log('  ./setup.sh --no-commit   (inside the netrock-cli repository: move the project');
-		console.log('                           to its own folder to get a git repository and commit)');
-	} else {
-		console.log('  ./setup.sh               (Windows: pwsh ./setup.ps1)');
+	if (setup) {
+		if (insideRepo) {
+			console.log(`  ${setup.command.posix} --no-commit`);
+			console.log('  (inside the netrock-cli repository: move the project to its own folder');
+			console.log('  to get a git repository and commit)');
+		} else {
+			console.log(`  ${setup.command.posix}   (Windows: ${setup.command.windows})`);
+		}
+		console.log(`\n  ${setup.caption}\n`);
 	}
-	console.log('');
-	console.log(
-		'  setup restores, builds, creates the initial migration, runs the tests and commits.'
-	);
-	console.log('  Then start everything (Docker must be running):');
-	console.log(`  dotnet run --project src/backend/${result.names.pascalCase}.AppHost`);
-	console.log('');
-	if (effectiveSet.has('frontend')) {
-		console.log(`  Frontend          http://localhost:${ports.frontend}`);
+	if (run) {
+		console.log(`  ${run.command.posix}`);
+		console.log(`\n  ${run.caption}\n`);
 	}
-	console.log(`  API reference     http://localhost:${ports.api}/scalar`);
-	console.log(`  Aspire dashboard  https://localhost:${ports.dashboard}`);
+	const width = Math.max(...next.urls.map((u) => u.label.length)) + 2;
+	for (const url of next.urls) {
+		console.log(`  ${url.label.padEnd(width)}${url.url}`);
+	}
+	if (next.signIn) console.log(`\n  ${next.signIn}`);
 	console.log();
 }
 
