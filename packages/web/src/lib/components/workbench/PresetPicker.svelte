@@ -18,11 +18,16 @@
 		presets: PresetView[];
 		value: PresetId | null;
 		lastPreset: string;
+		/**
+		 * True in the 3-up row, where the description is a separate line. Below
+		 * 1024px it is part of each radio's label and must not be read twice.
+		 */
+		describe: boolean;
 		onselect: (id: PresetId) => void;
 		onreset: () => void;
 	}
 
-	let { presets, value, lastPreset, onselect, onreset }: Props = $props();
+	let { presets, value, lastPreset, describe, onselect, onreset }: Props = $props();
 
 	let selected = $derived(presets.find((p) => p.id === value) ?? null);
 </script>
@@ -39,7 +44,7 @@
 					name="preset"
 					value={preset.id}
 					checked={value === preset.id}
-					aria-describedby={value === preset.id ? 'preset-description' : undefined}
+					aria-describedby={describe && value === preset.id ? 'preset-description' : undefined}
 					class="sr-only"
 					onchange={() => onselect(preset.id)}
 				/>

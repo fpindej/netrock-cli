@@ -167,6 +167,7 @@
 			{presets}
 			value={config.presetId}
 			lastPreset={PRESET_LABELS[config.lastPresetId]}
+			describe={workbench.wide}
 			onselect={(id) => workbench.applyPreset(id)}
 			onreset={resetPreset}
 		/>
