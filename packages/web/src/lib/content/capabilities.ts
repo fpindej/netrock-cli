@@ -23,7 +23,7 @@ export const capabilities: Capability[] = [
 		'auth',
 		'Auth and security',
 		['auth', '2fa', 'oauth', 'captcha'],
-		'HttpOnly cookie sessions with rotating refresh tokens and reuse detection, TOTP two-factor with recovery codes, 10 OAuth providers with encrypted credentials, Turnstile captcha, rate limits, PII masked on the server.'
+		'HttpOnly cookie sessions with rotating refresh tokens and reuse detection, TOTP two-factor with recovery codes, 10 OAuth providers with encrypted credentials, Turnstile captcha, a Data Protection key ring in the database, PII masked on the server.'
 	),
 	tile(
 		'admin',
@@ -41,7 +41,7 @@ export const capabilities: Capability[] = [
 		'jobs-email',
 		'Jobs and email',
 		['jobs', 'email'],
-		'Hangfire jobs on PostgreSQL with an admin API, Liquid email templates, and emails retried through a job up to 5 times.'
+		'Hangfire jobs on PostgreSQL (with an admin API when Authentication is on), Liquid email templates, and emails retried through a job up to 5 times.'
 	),
 	tile(
 		'files',
@@ -53,7 +53,7 @@ export const capabilities: Capability[] = [
 		'ops',
 		'Local dev and ops',
 		['core'],
-		'One command starts the whole stack under Aspire 17 with OpenTelemetry. Data Protection key ring, production Dockerfiles and GitHub Actions CI.'
+		'One command starts the whole stack under Aspire 17 with OpenTelemetry. Rate limits, production Dockerfiles and GitHub Actions CI.'
 	),
 	tile(
 		'frontend',
