@@ -273,18 +273,20 @@
 		/>
 	</div>
 
-	{#if showFiles}
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div
-			id="panel-panel-files"
-			role="tabpanel"
-			aria-labelledby="panel-tab-files"
-			tabindex="0"
-			class="files-body min-h-0 flex-1 p-4 outline-offset-[-2px]"
-		>
+	<!-- Always rendered so the Files tab's aria-controls has a target -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div
+		id="panel-panel-files"
+		role={workbench.wide ? 'tabpanel' : undefined}
+		aria-labelledby={workbench.wide ? 'panel-tab-files' : undefined}
+		tabindex={workbench.wide ? 0 : undefined}
+		hidden={!showFiles}
+		class="files-body min-h-0 flex-1 p-4 outline-offset-[-2px]"
+	>
+		{#if showFiles}
 			<FilesPanel variant="tab" />
-		</div>
-	{/if}
+		{/if}
+	</div>
 </aside>
 
 <style>
