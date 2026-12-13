@@ -1,6 +1,6 @@
 <!-- @feature frontend -->
 ---
-description: Add a frontend route, screen or admin page under src/frontend/src/routes/ - the single home for page wiring, server loads, permission guards, navigation (adminRoutes, adminPageNav, sidebar, command palette, breadcrumbs), sitemap and page i18n keys.
+description: Add a frontend route<!-- @feature admin -->, screen or admin page<!-- @end --><!-- @feature !admin --> or screen<!-- @end --> under src/frontend/src/routes/ - the single home for page wiring, server loads, <!-- @feature auth -->permission guards, <!-- @end -->navigation (<!-- @feature admin -->adminRoutes, adminPageNav, <!-- @end -->sidebar, command palette, breadcrumbs), sitemap and page i18n keys.
 user-invocable: true
 ---
 
