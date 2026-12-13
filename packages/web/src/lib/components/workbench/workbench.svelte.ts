@@ -152,6 +152,13 @@ class WorkbenchState {
 						baseline: this.#latest,
 						baselinePlain: this.#requestedPlain
 					};
+			// Show the change (and its Undo) right away; the worker's reply fills in the counts
+			this.change = {
+				added: null,
+				removed: null,
+				summary: summarize(this.#pending.summaries),
+				undone: this.#pending.undone
+			};
 		}
 		this.#undoing = false;
 		this.#requestedKey = key;
