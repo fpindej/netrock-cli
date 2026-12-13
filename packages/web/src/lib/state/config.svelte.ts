@@ -296,16 +296,6 @@ export class GeneratorConfigState {
 		this.#undo = null;
 	}
 
-	/** Back to the bare-URL feature defaults (Standard, frontend on). Undoable. */
-	reset(): void {
-		this.#snapshot('Reset to defaults');
-		const defaults = defaultConfig();
-		this.frontend = defaults.frontend;
-		this.selected = defaults.selected;
-		this.options = defaults.options;
-		this.lastPresetId = DEFAULT_PRESET;
-	}
-
 	#snapshot(action: string): void {
 		this.#undo = {
 			frontend: this.frontend,
