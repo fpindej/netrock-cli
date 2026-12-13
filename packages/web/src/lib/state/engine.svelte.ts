@@ -55,7 +55,11 @@ export class EngineState {
 
 	/** Creates the worker and starts loading templates. Safe to call repeatedly. */
 	start(): void {
-		if (this.#worker || typeof Worker === 'undefined') return;
+		if (this.#worker) return;
+		if (typeof Worker === 'undefined') {
+			this.#fail('This browser cannot run the generator');
+			return;
+		}
 		this.status = 'loading';
 		this.progress = 0;
 		this.error = null;
@@ -64,6 +68,7 @@ export class EngineState {
 		});
 		worker.onmessage = (event: MessageEvent<WorkerResponse>) => this.#onMessage(event.data);
 		worker.onerror = (event) => this.#fail(event.message || 'The generator worker failed');
+		worker.onmessageerror = () => this.#fail('The generator worker sent an unreadable message');
 		this.#worker = worker;
 		this.#post({
 			type: 'load',
@@ -73,12 +78,13 @@ export class EngineState {
 		});
 	}
 
-	/** Restarts after a load error. */
+	/** Restarts after an error. The queued list is requested again once the new worker is ready. */
 	retry(): void {
+		clearTimeout(this.#listTimer);
+		this.#rejectPending('The generator restarted');
 		this.#worker?.terminate();
 		this.#worker = null;
 		this.start();
-		if (this.#queuedList) this.requestList(this.#queuedList);
 	}
 
 	/** Requests the exact file list for a configuration (debounced, latest wins). */
@@ -169,6 +175,7 @@ export class EngineState {
 
 	#whenReady(): Promise<void> {
 		if (this.status === 'ready') return Promise.resolve();
+		if (this.status === 'error') return Promise.reject(new Error(this.error ?? 'Not ready'));
 		return new Promise((resolve, reject) => {
 			this.#readyWaiters.push({ resolve: () => resolve(), reject });
 		});
@@ -177,8 +184,17 @@ export class EngineState {
 	#fail(message: string): void {
 		this.status = 'error';
 		this.error = message;
+		this.listPending = false;
+		clearTimeout(this.#listTimer);
 		for (const waiter of this.#readyWaiters) waiter.reject(new Error(message));
 		this.#readyWaiters = [];
+		this.#rejectPending(message);
+	}
+
+	/** Settles every request still waiting on the worker, so no caller hangs. */
+	#rejectPending(message: string): void {
+		for (const pending of this.#pending.values()) pending.reject(new Error(message));
+		this.#pending.clear();
 	}
 
 	#onMessage(message: WorkerResponse): void {
