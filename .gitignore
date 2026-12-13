@@ -8,6 +8,8 @@ build/
 *.tsbuildinfo
 .turbo/
 coverage/
+test-results/
+playwright-report/
 
 # OS
 .DS_Store

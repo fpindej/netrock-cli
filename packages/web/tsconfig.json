@@ -4,5 +4,5 @@
 		"sourceMap": true,
 		"strict": true
 	},
-	"include": ["src", "plugins", "vite.config.ts"]
+	"include": ["src", "plugins", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]
 }

@@ -42,6 +42,43 @@ jobs:
       - name: Web build
         run: pnpm --filter @netrock/web build
 
+  web-e2e:
+    name: 'Web: budgets, axe and browser tests'
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Web build
+        run: pnpm --filter @netrock/web build
+
+      - name: Performance budgets
+        run: pnpm tsx scripts/check-budgets.ts
+
+      - name: Install Chromium
+        run: pnpm --filter @netrock/web exec playwright install --with-deps chromium
+
+      - name: Browser tests (layout, touch targets, axe, generator)
+        run: pnpm --filter @netrock/web test:e2e
+
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-results
+          path: packages/web/test-results
+          retention-days: 7
+
   backend-matrix:
     name: 'Backend: ${{ matrix.name }}'
     runs-on: ubuntu-latest
