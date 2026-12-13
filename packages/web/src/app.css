@@ -118,7 +118,10 @@
 		}
 	}
 
+	/* viewport-fit=cover extends the page under notches; keep content out of the cutouts */
 	body {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
 		font-family: var(--font-sans);
 		font-size: var(--text-body);
 		line-height: var(--text-body--line-height);

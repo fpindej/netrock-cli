@@ -11,7 +11,7 @@
 		<li>
 			<a
 				href={link.href}
-				class="bg-accent text-on-accent fixed top-2 left-2 z-[100] inline-flex min-h-11 items-center rounded-control px-4 font-mono text-sm font-semibold"
+				class="bg-accent text-on-accent fixed top-2 left-[max(0.5rem,env(safe-area-inset-left))] z-[100] inline-flex min-h-11 items-center rounded-control px-4 font-mono text-sm font-semibold"
 			>
 				{link.label}
 			</a>

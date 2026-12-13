@@ -37,7 +37,8 @@
 
 <style>
 	.action-bar {
-		padding-bottom: env(safe-area-inset-bottom, 0px);
+		padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+			env(safe-area-inset-left, 0px);
 		background-color: color-mix(in srgb, var(--color-surface) 92%, transparent);
 		backdrop-filter: blur(8px);
 	}
