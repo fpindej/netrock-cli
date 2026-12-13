@@ -14,7 +14,7 @@
 <article
 	id={release.anchor}
 	aria-labelledby="{release.anchor}-title"
-	class="scroll-mt-[72px] border-l-2 border-transparent pl-4 target:border-accent sm:pl-6"
+	class="scroll-mt-[72px] border-l-2 border-transparent pl-4 target:border-accent forced-colors:border-[Canvas] forced-colors:target:border-[Highlight] sm:pl-6"
 >
 	<header class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
 		<h2 id="{release.anchor}-title" class="text-h2 text-text tabular-nums">{release.version}</h2>

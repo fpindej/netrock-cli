@@ -49,8 +49,8 @@
 			onclick={() => onselect(tab.id)}
 			onkeydown={(event) => onkeydown(event, index)}
 			class="-mb-px inline-flex min-h-9 items-center border-b-2 px-3 font-mono text-sm transition-colors duration-(--duration-hover) pointer-coarse:min-h-11 {active
-				? 'border-accent text-text'
-				: 'text-text-muted hover:text-text border-transparent'}"
+				? 'border-accent text-text forced-colors:border-[Highlight]'
+				: 'text-text-muted hover:text-text border-transparent forced-colors:border-[Canvas]'}"
 		>
 			{tab.label}
 		</button>
