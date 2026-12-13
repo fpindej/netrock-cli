@@ -34,7 +34,7 @@ export function registerClaudeManifest(): void {
 			{ path: '.claude/agents/devops-reviewer.md', templated: true },
 			{ path: '.claude/agents/security-reviewer.md', templated: true },
 			{ path: '.claude/agents/ux-designer.md', templated: true },
-			{ path: '.claude/agents/tech-writer.md', templated: false },
+			{ path: '.claude/agents/tech-writer.md', templated: true },
 
 			// Workflows
 			{ path: '.claude/workflows/ship-pr.js', templated: true }
