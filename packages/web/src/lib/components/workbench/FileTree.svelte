@@ -66,9 +66,11 @@
 				>
 					<Icon name={open ? 'chevron-down' : 'chevron-right'} class="text-text-muted" />
 					<Icon name="folder" class="text-text-muted" />
-					<span class="text-text min-w-0 truncate">{child.name}</span><span
-						class="text-text-muted shrink-0 font-mono text-xs tabular-nums"
-						>, {child.count} {child.count === 1 ? 'file' : 'files'}</span
+					<span class="flex min-w-0 items-baseline"
+						><span class="text-text min-w-0 truncate">{child.name}</span><span
+							class="text-text-muted shrink-0 font-mono text-xs tabular-nums"
+							>, {child.count} {child.count === 1 ? 'file' : 'files'}</span
+						></span
 					>
 				</button>
 				{#if open}
