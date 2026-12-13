@@ -77,8 +77,10 @@ async function handle(message: WorkerRequest): Promise<void> {
 			const project = buildProject(requireSource(), message.config);
 			const entries = projectEntries(project);
 			const paths = entries.map((e) => e.path);
-			const { added, removed } = diff(project.names.pascalCase, paths);
-			lastEntries = new Map(entries.map((e) => [e.path, e]));
+			const { added, removed } = message.baseline
+				? { added: [], removed: [] }
+				: diff(project.names.pascalCase, paths);
+			if (!message.baseline) lastEntries = new Map(entries.map((e) => [e.path, e]));
 			post({
 				type: 'list',
 				requestId: message.requestId,

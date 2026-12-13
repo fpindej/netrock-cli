@@ -40,9 +40,18 @@ interface Snapshot {
 }
 
 interface PendingChange {
-	summary: string;
+	/** Actions since the last exact list, oldest first. */
+	summaries: string[];
 	undone: boolean;
+	/** Exact paths before the first of those actions, when known. */
 	baseline: Snapshot | null;
+	/** Configuration before the first action, listed on demand when `baseline` is unusable. */
+	baselinePlain: PlainConfig | null;
+}
+
+/** "A on" / "A on, B off" / "3 changes". */
+function summarize(summaries: string[]): string {
+	return summaries.length > 2 ? `${summaries.length} changes` : summaries.join(', ');
 }
 
 export const PRESET_LABELS: Record<PresetId, string> = {
@@ -99,6 +108,7 @@ class WorkbenchState {
 	#requestedKey = '';
 	#lastSignature = '';
 	#requestedNames: ProjectNames = deriveNames('my-app');
+	#requestedPlain: PlainConfig | null = null;
 	#latest: Snapshot | null = null;
 	#pending: PendingChange | null = null;
 	#undoing = false;
@@ -128,15 +138,22 @@ class WorkbenchState {
 		this.#lastSignature = signature;
 		const key = featureKey(plain);
 		if (this.#requestedKey !== '' && key !== this.#requestedKey) {
-			this.#pending = {
-				summary: config.lastAction ?? 'Selection changed',
-				undone: this.#undoing,
-				baseline: this.#latest
-			};
+			const summary = config.lastAction ?? 'Selection changed';
+			// Changes made before the worker replies are reported together against one baseline
+			const earlier = this.#pending;
+			this.#pending = earlier
+				? { ...earlier, summaries: [...earlier.summaries, summary], undone: this.#undoing }
+				: {
+						summaries: [summary],
+						undone: this.#undoing,
+						baseline: this.#latest,
+						baselinePlain: this.#requestedPlain
+					};
 		}
 		this.#undoing = false;
 		this.#requestedKey = key;
 		this.#requestedNames = deriveNames(plain.name);
+		this.#requestedPlain = plain;
 		engine.requestList(plain);
 	}
 
@@ -152,27 +169,33 @@ class WorkbenchState {
 		if (pending) {
 			const base = pending.baseline;
 			if (base && base.names.pascalCase === names.pascalCase) {
-				const before = new Set(base.paths);
-				const after = new Set(result.paths);
-				const added = result.paths.filter((p) => !before.has(p));
-				const removed = base.paths.filter((p) => !after.has(p));
-				const baseCounts = countByLayer(base.paths, base.names);
-				for (const layer of layers) deltas.set(layer.id, counts[layer.id] - baseCounts[layer.id]);
-				this.added = new Set(added);
-				this.change = {
-					added: added.length,
-					removed: removed.length,
-					summary: pending.summary,
-					undone: pending.undone
-				};
+				this.#applyDiff(base, result.paths, names, pending, deltas);
 			} else {
 				this.added = new Set();
 				this.change = {
 					added: null,
 					removed: null,
-					summary: pending.summary,
+					summary: summarize(pending.summaries),
 					undone: pending.undone
 				};
+				// No exact list from before the change (templates were still loading, or the
+				// name changed since): list the old configuration under the current name
+				const plain = pending.baselinePlain;
+				if (plain) {
+					const paths = result.paths;
+					engine
+						.listOnce({ ...plain, name: this.#requestedPlain?.name ?? plain.name })
+						.then((before) => {
+							if (this.#latest?.paths !== paths) return;
+							const rowDeltas = new Map<LayerId, number>();
+							this.#applyDiff({ paths: before.paths, names }, paths, names, pending, rowDeltas);
+							this.layerRows = (this.layerRows ?? []).map((row) => ({
+								...row,
+								delta: rowDeltas.get(row.id) ?? 0
+							}));
+						})
+						.catch(() => {});
+				}
 			}
 		} else if (this.#latest && this.#latest.names.pascalCase !== names.pascalCase) {
 			// A rename changes every path; the diff starts over
@@ -190,6 +213,30 @@ class WorkbenchState {
 		this.#exactFiles = result.totalFiles;
 		this.#resultKey = this.#requestedKey;
 		this.#latest = { paths: result.paths, names };
+	}
+
+	/** Sets the last change and the tree's added tags from two exact lists. */
+	#applyDiff(
+		base: Snapshot,
+		paths: string[],
+		names: ProjectNames,
+		pending: PendingChange,
+		deltas: Map<LayerId, number>
+	): void {
+		const before = new Set(base.paths);
+		const after = new Set(paths);
+		const added = paths.filter((p) => !before.has(p));
+		const removed = base.paths.filter((p) => !after.has(p));
+		const counts = countByLayer(paths, names);
+		const baseCounts = countByLayer(base.paths, base.names);
+		for (const layer of layers) deltas.set(layer.id, counts[layer.id] - baseCounts[layer.id]);
+		this.added = new Set(added);
+		this.change = {
+			added: added.length,
+			removed: removed.length,
+			summary: summarize(pending.summaries),
+			undone: pending.undone
+		};
 	}
 
 	/** Announces engine status changes once. */

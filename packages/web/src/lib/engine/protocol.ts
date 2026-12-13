@@ -46,7 +46,8 @@ export interface ListResult {
 
 export type WorkerRequest =
 	| { type: 'load'; jsonUrl: string; binUrl: string; totalBytes: number }
-	| { type: 'list'; requestId: number; config: PlainConfig }
+	/** `baseline` lists without replacing the files the viewer reads or the running diff. */
+	| { type: 'list'; requestId: number; config: PlainConfig; baseline?: boolean }
 	| { type: 'file'; requestId: number; path: string }
 	| { type: 'zip'; requestId: number; config: ZipConfig };
 

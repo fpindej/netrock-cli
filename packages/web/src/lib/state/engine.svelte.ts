@@ -98,6 +98,21 @@ export class EngineState {
 		}, LIST_DEBOUNCE_MS);
 	}
 
+	/**
+	 * Lists one configuration outside the debounced stream, for a diff baseline.
+	 * Call only when the engine is ready.
+	 */
+	async listOnce(config: PlainConfig): Promise<ListResult> {
+		const reply = await this.#request({
+			type: 'list',
+			requestId: ++this.#nextId,
+			config: $state.snapshot(config) as PlainConfig,
+			baseline: true
+		});
+		if (reply.type !== 'list') throw new Error('Unexpected reply');
+		return reply;
+	}
+
 	/** Reads one file of the latest list result. `text` is null for binary files. */
 	async readFile(path: string): Promise<{ text: string | null; size: number }> {
 		const reply = await this.#request({ type: 'file', requestId: ++this.#nextId, path });
@@ -178,11 +193,18 @@ export class EngineState {
 				this.#readyWaiters = [];
 				if (this.#queuedList) this.requestList(this.#queuedList);
 				return;
-			case 'list':
+			case 'list': {
+				const once = this.#pending.get(message.requestId);
+				if (once) {
+					this.#pending.delete(message.requestId);
+					once.resolve(message);
+					return;
+				}
 				if (message.requestId !== this.#latestListId) return;
 				this.result = message;
 				this.listPending = false;
 				return;
+			}
 			case 'error': {
 				const pending =
 					message.requestId === undefined ? undefined : this.#pending.get(message.requestId);
