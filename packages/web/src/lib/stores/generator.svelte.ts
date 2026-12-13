@@ -3,6 +3,7 @@ import {
 	resolveFeatures,
 	getCascadeRemovals,
 	generateProject,
+	validateProjectName,
 	registerAllManifests,
 	presets,
 	type FeatureId,
@@ -142,9 +143,10 @@ class GeneratorState {
 		)
 	);
 
-	isValidName = $derived(
-		this.projectName.trim().length > 0 && /^[a-zA-Z][a-zA-Z0-9-]*$/.test(this.projectName.trim())
-	);
+	/** Validation error for the project name (same rules as netrock init), or null when valid. */
+	nameError = $derived(validateProjectName(this.projectName));
+
+	isValidName = $derived(this.nameError === null);
 
 	project = $derived.by((): GeneratedProject | null => {
 		if (!this.isValidName) return null;
@@ -273,7 +275,7 @@ class GeneratorState {
 
 		// Restore name
 		const name = params.get('name');
-		if (name && /^[a-zA-Z][a-zA-Z0-9-]*$/.test(name)) {
+		if (name && validateProjectName(name) === null) {
 			this.projectName = name;
 		}
 
