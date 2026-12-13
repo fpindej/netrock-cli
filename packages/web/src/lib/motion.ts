@@ -76,6 +76,11 @@ function showAll(): void {
 	document.documentElement.classList.remove('motion');
 }
 
+/** False once the failsafe or reduced motion removed `html.motion`: reveals are already visible. */
+function revealsHidden(): boolean {
+	return document.documentElement.classList.contains('motion');
+}
+
 /** Reveal targets of every section, so a jump past several sections is caught by any of them. */
 const waiting = new Set<HTMLElement>();
 let observer: IntersectionObserver | null = null;
@@ -96,6 +101,8 @@ function onIntersect(entries: IntersectionObserverEntry[]): void {
 		waiting.delete(el);
 		observer?.unobserve(el);
 	}
+	// Never fade out content that is already showing
+	if (!revealsHidden()) return;
 	loadAnime()
 		.then(({ animate, stagger, cubicBezier }) => {
 			animate(visible, {
@@ -117,7 +124,8 @@ function onIntersect(entries: IntersectionObserverEntry[]): void {
  */
 export function revealOnScroll(root: HTMLElement): () => void {
 	stopFailsafe();
-	if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+	// After the failsafe fired (slow JS) the reveals are visible already; leave them be
+	if (prefersReducedMotion() || !revealsHidden() || typeof IntersectionObserver === 'undefined') {
 		showAll();
 		return () => {};
 	}
