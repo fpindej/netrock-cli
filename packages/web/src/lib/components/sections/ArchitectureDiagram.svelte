@@ -51,7 +51,7 @@
 	>
 		<svg
 			viewBox="30 0 580 500"
-			class="block h-auto w-full max-w-[580px] min-w-[520px]"
+			class="block h-auto w-full max-w-[580px] min-w-[536px]"
 			role="img"
 			aria-labelledby="architecture-caption"
 			focusable="false"
