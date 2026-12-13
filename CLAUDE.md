@@ -59,68 +59,98 @@ pnpm tsx scripts/audit.ts
 
 ## Key Files
 
-| File                                               | Purpose                                     |
-| -------------------------------------------------- | ------------------------------------------- |
-| `packages/core/src/features/definitions.ts`        | Feature definitions with dependency graph   |
-| `packages/core/src/manifests/`                     | Per-feature file lists and templated flags  |
-| `packages/core/src/engine/processor.ts`            | `@feature` marker processing logic          |
-| `packages/core/src/engine/generator.ts`            | Main generation entry point                 |
-| `packages/core/src/presets/index.ts`               | Minimal, Standard, Full presets             |
-| `packages/core/src/engine/placeholders.ts`         | Ports and `{INIT_*}` placeholders           |
-| `scripts/parity.ts`                                | Diff against an init.sh-initialized netrock |
-| `scripts/audit.ts`                                 | Feature combination build/test matrix       |
-| `packages/web/src/lib/stores/generator.svelte.ts`  | Reactive UI state                           |
-| `packages/web/src/lib/components/StackStep.svelte` | Feature picker + preset grid                |
-| `.github/workflows/ci.yml`                         | Unit tests + dotnet build/test matrix       |
-| `scripts/deploy.sh`                                | Docker build + push to Docker Hub           |
+| File                                                         | Purpose                                             |
+| ------------------------------------------------------------ | --------------------------------------------------- |
+| `packages/core/src/features/definitions.ts`                  | Feature definitions with dependency graph           |
+| `packages/core/src/manifests/`                               | Per-feature file lists and templated flags          |
+| `packages/core/src/engine/processor.ts`                      | `@feature` marker processing logic                  |
+| `packages/core/src/engine/generator.ts`                      | Main generation entry point                         |
+| `packages/core/src/presets/index.ts`                         | Minimal, Standard, Full presets                     |
+| `packages/core/src/engine/placeholders.ts`                   | Ports and `{INIT_*}` placeholders                   |
+| `scripts/parity.ts`                                          | Diff against an init.sh-initialized netrock         |
+| `scripts/audit.ts`                                           | Feature combination build/test matrix               |
+| `packages/web/src/lib/state/config.svelte.ts`                | Generator config state (SSR-safe)                   |
+| `packages/web/src/lib/state/engine.svelte.ts`                | Worker lifecycle, file lists, ZIP download          |
+| `packages/web/src/lib/components/workbench/Workbench.svelte` | Generator workbench: project panel + feature column |
+| `packages/web/src/lib/motion.ts`                             | Animation adapter, the only animejs import          |
+| `.github/workflows/ci.yml`                                   | Unit tests + dotnet build/test matrix               |
+| `scripts/deploy.sh`                                          | Docker build + push to Docker Hub                   |
 
 ## Web UI Design Rules
 
 All changes to `packages/web` must follow these rules. Do not ask - just enforce them.
 
+### Rendering and Performance
+
+- Every route is prerendered with SSR on. Pure content routes (`/faq`, `/why`, `/changelog`, `/404`) set `csr = false`
+- Content is readable without JavaScript. Browser-only code runs in `onMount` or behind a `typeof window` check; stores have no side effects at import
+- Route code never imports templates. Templates are a hashed static asset loaded by `generator.worker.ts`; generation and ZIP building run only in the worker
+- Budgets (checked by `scripts/check-budgets.ts`): initial JS on `/` 90 KB gzip or less, CSS 20 KB or less, one font file 45 KB or less, LCP under 1.5s, CLS under 0.02
+- No third-party requests of any kind (fonts, APIs, analytics, images). The site promises that nothing leaves the browser
+
 ### Responsiveness
 
-- Pixel-perfect on phones (320px), tablets (768px), desktops (1280px+), and ultrawide
-- Both portrait and landscape orientations
-- No horizontal overflow anywhere - use `overflow-x-auto` for wide content (graphs, tables)
-- No clipped content - verify on smallest viewport (320px)
-- Use Tailwind responsive prefixes (`sm:`, `md:`, `lg:`) for breakpoint-specific sizing
-- No overflow on dialogs, modals, tooltips, or expandable sections
+- Pixel-perfect at 320, 375, 768, 1024, 1280, 1920 and 2560 wide, portrait and landscape
+- Two layout shapes only: single column below 1024px, two columns from 1024px. Do not add a third
+- No horizontal overflow anywhere. Wide content (tree, file viewer, diagrams, tables) scrolls inside its own `overflow-x-auto` region that is focusable (`tabindex="0"`) and named (`aria-label`)
+- No clipped content at 320px; no fixed heights on text containers; `min-w-0` on grid and flex children; never `100vw`
+- Dialogs and panels use `max-h-dvh` with internal scroll and safe-area padding
+- Sticky chrome is removed when the viewport is shorter than 480px
 
 ### Touch Targets
 
-- Minimum **44px** touch target on all interactive elements (buttons, links, toggles) on mobile
-- Use `min-h-[44px]` on mobile, `sm:min-h-0` on desktop for compact mode
-- Invisible hit areas (transparent rects) are acceptable for SVG elements
-- Verify with pixel math: `(element_size_in_svg_units * render_scale) >= 44px`
+- Size by input type, not width: `pointer-coarse:min-h-11` (44px) on every interactive element, 48px for list rows
+- Fine pointers may be compact (32px default) but never below 24px (WCAG 2.5.8). Never `min-h-0` on a control
+- Invisible hit areas are fine for SVG; verify with `(size_in_svg_units * render_scale) >= 44`
 
 ### Visual Standards
 
-- Dark theme only - all colors from `app.css` theme variables
-- No white flash - inline `background` on `<html>` for instant dark paint
-- No browser default focus rings - use custom `focus-visible` styles with accent color
-- Monospace font (`font-mono`) for labels, stats, and technical text
-- Touch-friendly spacing on mobile, compact on desktop
-- Tooltips only on hover-capable devices (`@media (hover: hover)`)
+- Dark theme only, with `color-scheme: dark` and an inline `background` on `<html>` so there is no white flash
+- Semantic tokens from `app.css` only; no raw hex in components
+- Text tokens reach 4.5:1 on every surface they appear on; control borders and focus rings reach 3:1. Record the ratio next to each token in `app.css`
+- Minimum text size 12px. `tabular-nums` on counts, ports and sizes
+- Sans is the system stack. Mono is the single self-hosted JetBrains Mono file, used for labels, stats, paths, commands and code; prose and headings use sans
+- Custom `focus-visible` ring (2px `accent-hi`, 2px offset) everywhere; remove the browser outline only where it is replaced
+- Status is never color alone: pair color with an icon and text
+- No information is available only on hover. Use inline disclosures; tooltips may only repeat visible content
 
-### Anime.js
+### Motion
 
-- Use `animate` and `stagger` from `animejs` (v4 named exports, not default)
-- Easing names: `outCubic`, `inCubic`, `outQuad`, `outExpo` (no `ease` prefix)
-- Entrance animations: stagger + opacity + translateX/Y
-- Step transitions: slide + fade (200-300ms)
-- Animated elements start at `opacity: 0` in CSS to prevent flash before anime.js runs
-- Use `anim-up` class for fade-up entrance, `animate-card` for cards, `animate-pill` for pills
-- Be consistent: if one element animates in, everything on that step should animate in
+- Motion explains a state change (selection, diff, panel swap, count). It never decorates
+- Nothing animates above the fold on load, and the LCP element never animates. No infinite or looping animation
+- Content is visible by default. Only `[data-reveal]` elements below the fold are pre-hidden, and only under `html.motion`, which the inline head script sets when JS runs and reduced motion is off; a 1500ms failsafe removes it
+- Prefer CSS transitions (120ms hover, 180ms state, 240ms panel). animejs is imported only by `src/lib/motion.ts` (dynamically); components call the adapter, never animejs
+- `prefers-reduced-motion: reduce` resolves every animation instantly, turns off smooth scrolling and stops number tweens
+
+### Accessibility
+
+- WCAG 2.2 AA is the bar
+- Native controls first: radios and checkboxes inside `fieldset`/`legend`, `<details>` for disclosures, native `<dialog>` with `showModal()` for modals, APG pattern for tabs
+- One polite live region for state changes; `role="alert"` only for blocking errors
+- `scroll-padding` matches the sticky header and bottom bar (WCAG 2.4.11)
+- No single-character shortcuts, no drag-only interactions, no time limits
+- Disabled reasons stay discoverable: prefer `aria-disabled` plus `aria-describedby` over `disabled`
+
+### Copy and Facts
+
+- Counts and product facts in the UI (features, files, agents, skills, rules, versions) come from the build-time stats module or `@netrock/core`, never typed into copy
+- Proof links to template files are validated at build; a missing path fails the build
+- No em dashes, no emojis. Facts match the NETrock release named in the header
+
+### Framework Independence
+
+- Only public APIs: `+page`/`+layout` options, `+server.ts` with `prerender`, standard `new Worker(new URL(...), { type: 'module' })`, plain Vite plugin hooks
+- URL state goes through `src/lib/urlState.ts` only; `$app/*` is imported only in `+layout.svelte`
+- Superuser credentials are never written to the URL, storage or logs
 
 ### Before Shipping
 
-- Verify no content clipping on 320px viewport
-- Verify touch targets on all interactive elements
-- Verify no horizontal overflow on any screen size
-- Verify animations don't flash (elements hidden before anime.js takes over)
-- Run `pnpm build` + `pnpm --filter @netrock/web check` (0 errors, 0 warnings)
-- Update version + CHANGELOG.md for feature changes
+- `pnpm build` and `pnpm --filter @netrock/web check` (0 errors, 0 warnings)
+- `pnpm --filter @netrock/web test` (URL round-trips) and `pnpm tsx scripts/check-budgets.ts`
+- axe (Playwright) on every route at 320, 768 and 1280 with zero violations
+- Keyboard-only pass: cold load to downloaded ZIP
+- Reduced-motion pass and a no-JS pass (content readable)
+- Update version + CHANGELOG.md for user-visible changes
 
 ## Versioning & Changelog
 
