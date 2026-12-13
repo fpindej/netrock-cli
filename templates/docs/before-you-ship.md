@@ -118,7 +118,22 @@ Some behaviour depends on `ASPNETCORE_ENVIRONMENT`:
 | Database migrations | Applied automatically | Apply them yourself |
 | HSTS | Off (HTTP) | On |
 <!-- @feature jobs -->
+<!-- @feature auth -->
+<!-- @feature admin -->
+<!-- @feature frontend -->
 | Hangfire dashboard | On | Off: platform operators use the Jobs page in the admin UI's Platform section or `/api/v1/admin/jobs/*` |
+<!-- @end -->
+<!-- @feature !frontend -->
+| Hangfire dashboard | On | Off: platform operators use `/api/v1/admin/jobs/*` |
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !admin -->
+| Hangfire dashboard | On | Off: platform operators use `/api/v1/admin/jobs/*` |
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !auth -->
+| Hangfire dashboard | On | Off: no remote job management ships; put the dashboard behind your own auth or add admin job endpoints |
+<!-- @end -->
 <!-- @end -->
 <!-- @feature email -->
 | Email | On (`Email__Enabled=true`); under Aspire it goes to MailPit | Off until you set `Email__Enabled=true` ([Email](#email)) |

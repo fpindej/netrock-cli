@@ -23,7 +23,12 @@ Copy an existing policy end to end:
 - `src/backend/MyProject.WebApi/Options/RateLimitingOptions.cs`: a nested `{Name}LimitOptions : FixedWindowPolicyOptions` with ctor defaults, plus a `[Required] [ValidateObjectMembers]` property.
 - `src/backend/MyProject.WebApi/Extensions/RateLimiterExtensions.cs`: register with `AddIpPolicy` (anonymous endpoints, partitioned by IP) or `AddUserPolicy` (authenticated, partitioned by user).
 <!-- @feature jobs -->
+<!-- @feature auth -->
 - The endpoint, as in `src/backend/MyProject.WebApi/Features/Admin/JobsController.cs`: `[EnableRateLimiting(RateLimitPolicies.X)]`, `[ProducesResponseType(StatusCodes.Status429TooManyRequests)]` without `typeof`, and a `/// <response code="429">` doc line.
+<!-- @end -->
+<!-- @feature !auth -->
+- The endpoint: `[EnableRateLimiting(RateLimitPolicies.X)]`, `[ProducesResponseType(StatusCodes.Status429TooManyRequests)]` without `typeof`, and a `/// <response code="429">` doc line.
+<!-- @end -->
 <!-- @end -->
 <!-- @feature !jobs -->
 - The endpoint: `[EnableRateLimiting(RateLimitPolicies.X)]`, `[ProducesResponseType(StatusCodes.Status429TooManyRequests)]` without `typeof`, and a `/// <response code="429">` doc line.
