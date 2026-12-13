@@ -181,6 +181,71 @@ function Invoke-Quiet {
     return $result
 }
 
+# Runs a probe with no stdin and its output discarded; kills it after TimeoutMs so a
+# hung daemon cannot stall setup. Returns the exit code, or -1 on timeout or failure.
+function Invoke-TimedProbe {
+    param([string]$Command, [string]$Arguments, [int]$TimeoutMs = 10000)
+    $exe = Get-Command -Name $Command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $exe) { return 127 }
+    $file = [string]$exe.Source
+    if (-not $file) { $file = [string]$exe.Path }
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $file
+    $psi.Arguments = $Arguments
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $p = $null
+    try {
+        $p = [System.Diagnostics.Process]::Start($psi)
+        try { $p.StandardInput.Close() } catch { $null = $_ }
+        $null = $p.StandardOutput.ReadToEndAsync()
+        $null = $p.StandardError.ReadToEndAsync()
+        if (-not $p.WaitForExit($TimeoutMs)) {
+            # Kill the whole tree where supported (.NET Core 3+), else the process alone
+            try { $p.Kill($true) } catch { try { $p.Kill() } catch { $null = $_ } }
+            return -1
+        }
+        return $p.ExitCode
+    }
+    catch {
+        return -1
+    }
+    finally {
+        if ($null -ne $p) { $p.Dispose() }
+    }
+}
+
+# Creates the log with a random name, refusing to follow or reuse an existing file,
+# and restricts it to the current user (best effort).
+function New-SetupLog {
+    $dir = [System.IO.Path]::GetTempPath()
+    $path = $null
+    for ($i = 0; $i -lt 5 -and $null -eq $path; $i++) {
+        $candidate = Join-Path $dir ('myproject-setup-{0}-{1}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 8))
+        try {
+            $fs = [System.IO.File]::Open($candidate, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+            $fs.Dispose()
+            $path = $candidate
+        }
+        catch [System.IO.IOException] { $null = $_ }
+    }
+    if ($null -eq $path) { throw ('Cannot create the log file in {0}' -f $dir) }
+    if ([System.Environment]::OSVersion.Platform -eq 'Win32NT') {
+        try {
+            $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+            $null = Invoke-TimedProbe 'icacls' ('"{0}" /inheritance:r /grant:r "*{1}:F"' -f $path, $sid) 15000
+        }
+        catch { $null = $_ }
+    }
+    else {
+        $null = Invoke-TimedProbe 'chmod' ('600 "{0}"' -f $path) 15000
+    }
+    return $path
+}
+
 function ConvertTo-ArgumentString {
     param([string[]]$Arguments)
     $parts = foreach ($a in $Arguments) {
@@ -238,6 +303,23 @@ function Invoke-Logged {
 $script:RepoState = ''
 $script:UseGit = $true
 
+# The final commit stages everything, so unrelated edits must not be pending.
+function Test-CleanTree {
+    $st = Invoke-Quiet 'git' @('status', '--porcelain', '--untracked-files=normal')
+    if ($st.Code -ne 0) {
+        Write-Bad 'Working tree status could not be read'
+        Write-Hint 'Check it with: git status'
+        return
+    }
+    $paths = @($st.Out -split "`n" | Where-Object { $_.Trim() })
+    if ($paths.Count -eq 0) {
+        Write-Ok 'Working tree is clean'
+        return
+    }
+    Write-Bad ('Working tree has uncommitted changes ({0} paths)' -f $paths.Count)
+    Write-Hint 'Fix: commit or stash them (git stash -u), or pass -NoCommit. Ignored files are fine.'
+}
+
 function Test-Git {
     $v = Invoke-Quiet 'git' @('--version')
     if ($v.Code -ne 0) {
@@ -276,6 +358,7 @@ function Test-Git {
         if ($head.Code -eq 0) {
             $script:RepoState = 'ok'
             Write-Ok ('Git repository (HEAD {0})' -f $head.Out.Trim())
+            if (-not $NoCommit) { Test-CleanTree }
         }
         else {
             $script:RepoState = 'empty'
@@ -315,9 +398,11 @@ function Test-DotnetSdk {
     if ($sdks.Code -eq 0) {
         foreach ($line in ($sdks.Out -split "`n")) {
             $v = ($line.Trim() -split ' ')[0]
-            if ($v -notmatch '^(\d+)\.(\d+)\.(\d+)') { continue }
+            if ($v -notmatch '^(\d+)\.(\d+)\.(\d+)(.*)$') { continue }
             $installed += $v
             $have = New-Object System.Version ([int]$Matches[1]), ([int]$Matches[2]), ([int]$Matches[3])
+            # A prerelease of the pinned version sorts below it, so dotnet will not pick it
+            if ($Matches[4] -and $have -eq $want) { continue }
             if ($have.Major -eq $want.Major -and $have -ge $want) { $best = $v }
         }
     }
@@ -329,6 +414,10 @@ function Test-DotnetSdk {
         return
     }
     Write-Ok ('.NET SDK {0} (global.json requires {1}.x >= {2})' -f $best, $want.Major, $pinned)
+    $dv = (Invoke-Quiet 'dotnet' @('--version') $script:Root).Out.Trim()
+    if ($dv -and ($dv -split '\.')[0] -ne [string]$want.Major) {
+        Write-Warn ('dotnet will use SDK {0} here (global.json rollForward); the build targets {1}.x' -f $dv, $want.Major)
+    }
 }
 
 function Test-DotnetEf {
@@ -396,7 +485,7 @@ function Test-Prerequisites {
         Test-Node
         Test-Pnpm
     }
-    if ((Invoke-Quiet 'docker' @('info')).Code -eq 0) {
+    if ((Invoke-TimedProbe 'docker' 'info --format "{{.ServerVersion}}"' 10000) -eq 0) {
         Write-Ok 'Docker is running'
     }
     else {
@@ -661,8 +750,7 @@ try {
     Write-Plan $steps
     Confirm-Plan
 
-    $script:LogPath = Join-Path ([System.IO.Path]::GetTempPath()) ('myproject-setup-{0}.log' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    [System.IO.File]::WriteAllText($script:LogPath, '')
+    $script:LogPath = New-SetupLog
     Write-Text ''
     Write-Text ('Setting up (log: {0})' -f $script:LogPath)
     foreach ($s in $steps) {

@@ -144,6 +144,23 @@ version_ge() {
     [ "$3" -ge "$6" ]
 }
 
+# The final commit stages everything, so unrelated edits must not be pending.
+check_clean_tree() {
+    local st n
+    if ! st=$(git status --porcelain --untracked-files=normal 2>/dev/null); then
+        bad 'Working tree status could not be read'
+        hint 'Check it with: git status'
+        return 0
+    fi
+    if [ -z "$st" ]; then
+        ok 'Working tree is clean'
+        return 0
+    fi
+    n=$(printf '%s\n' "$st" | wc -l | tr -d ' ')
+    bad "Working tree has uncommitted changes ($n paths)"
+    hint 'Fix: commit or stash them (git stash -u), or pass --no-commit. Ignored files are fine.'
+}
+
 check_git() {
     local top prefix uname uemail
     if ! command -v git >/dev/null 2>&1; then
@@ -179,6 +196,9 @@ check_git() {
         if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
             REPO_STATE='ok'
             ok "Git repository (HEAD $(git rev-parse --short HEAD 2>/dev/null))"
+            if [ "$NO_COMMIT" = 0 ]; then
+                check_clean_tree
+            fi
         else
             REPO_STATE='empty'
             warn 'Repository has no commits: setup will create a baseline commit first'
@@ -199,7 +219,7 @@ check_git() {
 }
 
 check_dotnet() {
-    local gj re pmaj pmin ppat pinned sdks line v installed='' best=''
+    local gj re pmaj pmin ppat pinned sdks line v dv installed='' best=''
     local vre='^([0-9]+)\.([0-9]+)\.([0-9]+)(.*)$'
     gj=$(cat global.json 2>/dev/null || true)
     re='"version"[[:space:]]*:[[:space:]]*"([0-9]+)\.([0-9]+)\.([0-9]+)"'
@@ -219,6 +239,10 @@ check_dotnet() {
             installed="${installed:+$installed, }$v"
             [ "${BASH_REMATCH[1]}" = "$pmaj" ] || continue
             version_ge "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "$pmaj" "$pmin" "$ppat" || continue
+            # A prerelease of the pinned version sorts below it, so dotnet will not pick it
+            if [ -n "${BASH_REMATCH[4]}" ] && [ "${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" = "$pmin.$ppat" ]; then
+                continue
+            fi
             best=$v
         done <<<"$sdks"
     fi
@@ -228,6 +252,10 @@ check_dotnet() {
         return 0
     fi
     ok ".NET SDK $best (global.json requires $pmaj.x >= $pinned)"
+    dv=$(DOTNET_NOLOGO=1 dotnet --version </dev/null 2>/dev/null || true)
+    if [ -n "$dv" ] && [ "${dv%%.*}" != "$pmaj" ]; then
+        warn "dotnet will use SDK $dv here (global.json rollForward); the build targets $pmaj.x"
+    fi
 }
 
 check_dotnet_ef() {
@@ -274,6 +302,27 @@ check_pnpm() {
     fi
 }
 
+# Runs a probe with no stdin and its output discarded, killing it after $1 seconds
+# so a hung daemon cannot stall setup.
+probe_with_timeout() {
+    local secs=$1 pid ticks=0
+    shift
+    "$@" </dev/null >/dev/null 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$ticks" -ge $((secs * 5)) ]; then
+            kill -TERM "$pid" 2>/dev/null
+            sleep 1
+            kill -KILL "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            return 124
+        fi
+        sleep 0.2
+        ticks=$((ticks + 1))
+    done
+    wait "$pid"
+}
+
 check_prerequisites() {
     heading 'Checking prerequisites'
     if [ ! -f "src/backend/$NAME.slnx" ]; then
@@ -291,7 +340,7 @@ check_prerequisites() {
         check_node
         check_pnpm
     fi
-    if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    if command -v docker >/dev/null 2>&1 && probe_with_timeout 10 docker info --format '{{.ServerVersion}}'; then
         ok 'Docker is running'
     else
         warn 'Docker is not running: you need it to run the app, not to set it up'
@@ -417,9 +466,23 @@ step_failed_line() {
 }
 
 # Runs a command with its output in the log. Returns its exit code.
+# Joins arguments into a line that can be pasted back into a shell, single-quoting
+# any argument that holds spaces or shell metacharacters.
+quote_command() {
+    local arg line='' q="'"
+    for arg in "$@"; do
+        if [[ -n $arg && $arg =~ ^[A-Za-z0-9_./:=@%+,-]+$ ]]; then
+            line="$line $arg"
+        else
+            line="$line '${arg//$q/$q\\$q$q}'"
+        fi
+    done
+    printf '%s' "${line# }"
+}
+
 run() {
     local rc=0
-    LAST_COMMAND="$*"
+    LAST_COMMAND=$(quote_command "$@")
     CMD_LINE=$(wc -l <"$LOG" | tr -d ' ')
     printf '$ %s\n' "$LAST_COMMAND" >>"$LOG"
     (
