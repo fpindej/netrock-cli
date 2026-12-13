@@ -92,7 +92,7 @@
 					>{feature.name}</span
 				>
 				{#if status === 'on' || status === 'auto'}
-					<span class="badge-on text-accent-text shrink-0 font-mono text-xs sm:mt-0.5">On</span>
+					<span class="text-accent-text shrink-0 font-mono text-xs sm:mt-0.5">On</span>
 				{:else if status === 'off' && delta > 0}
 					<span
 						id="{id}-delta"
