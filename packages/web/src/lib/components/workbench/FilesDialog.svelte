@@ -20,7 +20,7 @@
 		if (open && !el.open) {
 			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			el.showModal();
-			announcer.scope = 'dialog';
+			announcer.setScope('dialog');
 		} else if (!open && el.open) {
 			el.close();
 		}
@@ -32,7 +32,7 @@
 	aria-labelledby="files-dialog-title"
 	class="files-dialog bg-bg text-text m-0 h-dvh max-h-dvh w-full max-w-full p-0"
 	onclose={() => {
-		announcer.scope = 'page';
+		announcer.setScope('page');
 		onclose();
 		opener?.focus();
 	}}

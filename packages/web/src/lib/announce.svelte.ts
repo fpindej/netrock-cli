@@ -22,6 +22,13 @@ class Announcer {
 	#timer: ReturnType<typeof setTimeout> | undefined;
 	#clearTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** Hands speaking to another region; a message already shown is not repeated there. */
+	setScope(scope: 'page' | 'dialog'): void {
+		this.scope = scope;
+		this.text = '';
+		this.#last = '';
+	}
+
 	/** Queues a message; consecutive duplicates are dropped. */
 	say(message: Announcement): void {
 		clearTimeout(this.#timer);
