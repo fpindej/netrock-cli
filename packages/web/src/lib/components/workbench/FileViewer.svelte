@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { announcer } from '#lib/announce.svelte.ts';
 	import Icon from '../shell/Icon.svelte';
 	import { COPIED_MS, copyText } from '../sections/clipboard.ts';
@@ -27,6 +27,7 @@
 	let showAll = $state(false);
 	let copied = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let pre = $state<HTMLPreElement>();
 
 	let fileName = $derived(path?.split('/').at(-1) ?? '');
 	let lines = $derived(content === null ? [] : content.replace(/\n$/, '').split('\n'));
@@ -39,6 +40,13 @@
 	});
 
 	onDestroy(() => clearTimeout(timer));
+
+	/** The button goes away once every line shows, so focus moves to the contents. */
+	async function showAllLines() {
+		showAll = true;
+		await tick();
+		pre?.focus();
+	}
 
 	async function copy() {
 		if (content === null) return;
@@ -90,6 +98,7 @@
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<pre
+				bind:this={pre}
 				tabindex="0"
 				aria-label="Contents of {fileName}"
 				class="viewer bg-code border-border-subtle text-snippet text-text rounded-control border py-2 font-mono">{#each visible as line, index (index)}<span
@@ -99,7 +108,7 @@
 						></span
 					>{/each}</pre>
 			{#if lines.length > visible.length}
-				<button type="button" class="{SECONDARY} self-start" onclick={() => (showAll = true)}>
+				<button type="button" class="{SECONDARY} self-start" onclick={showAllLines}>
 					Show all {lines.length} lines
 				</button>
 			{/if}
