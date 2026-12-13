@@ -60,6 +60,7 @@
 					type="button"
 					class={ROW}
 					aria-expanded={open}
+					aria-label="{child.name}, {child.count} {child.count === 1 ? 'file' : 'files'}"
 					title={child.path}
 					onclick={() => toggle(child.path)}
 				>
