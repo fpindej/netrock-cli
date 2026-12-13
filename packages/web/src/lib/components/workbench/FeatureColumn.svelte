@@ -93,6 +93,7 @@
 					autoReason={reasons[0]}
 					requires={requiresOf(feature)}
 					delta={config.addedFiles(feature.id)}
+					ownFiles={config.ownFiles(feature.id)}
 					netrockVersion={stats.netrockVersion}
 					ontoggle={() => toggle(feature.id)}
 				>

@@ -163,6 +163,11 @@ export class GeneratorConfigState {
 		return Math.max(0, estimate(next) - estimate(this.resolvedBackend));
 	}
 
+	/** About how many files `id` itself contributes, dependencies and dependents excluded. */
+	ownFiles(id: FeatureId): number {
+		return Math.max(0, OWN_DELTAS[id][this.frontend ? 'frontend' : 'api']);
+	}
+
 	/** Plain data for the worker's `list` message. */
 	plain: PlainConfig = $derived(toPlainConfig(this.config));
 

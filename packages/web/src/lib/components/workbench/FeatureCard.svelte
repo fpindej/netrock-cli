@@ -18,6 +18,8 @@
 		requires: string[];
 		/** About how many files turning the feature on adds, dependencies included. */
 		delta: number;
+		/** About how many files the feature itself contributes, shown in the details when on. */
+		ownFiles: number;
 		netrockVersion: string;
 		/** Called after the native checkbox changed; return the state the box must show. */
 		ontoggle: () => boolean;
@@ -25,8 +27,17 @@
 		children?: Snippet;
 	}
 
-	let { feature, status, autoReason, requires, delta, netrockVersion, ontoggle, children }: Props =
-		$props();
+	let {
+		feature,
+		status,
+		autoReason,
+		requires,
+		delta,
+		ownFiles,
+		netrockVersion,
+		ontoggle,
+		children
+	}: Props = $props();
 
 	let expanded = $state(false);
 	let id = $derived(`feature-${feature.id}`);
@@ -36,6 +47,8 @@
 			.join(' ')
 	);
 	let proofs = $derived(featureProofs[feature.id] ?? []);
+	/** Off: what turning it on adds, as on the badge. On: what the feature itself contributes. */
+	let detailFiles = $derived(status === 'off' ? delta : ownFiles);
 </script>
 
 <div class="card border-border-control relative min-w-0 rounded-card border" data-state={status}>
@@ -124,8 +137,10 @@
 					{/each}
 				</p>
 			{/if}
-			{#if delta > 0}
-				<p class="text-text-muted mt-2 font-mono text-xs tabular-nums">Adds about {delta} files.</p>
+			{#if detailFiles > 0}
+				<p class="text-text-muted mt-2 font-mono text-xs tabular-nums">
+					Adds about {detailFiles} files.
+				</p>
 			{/if}
 		</div>
 		{@render children?.()}
