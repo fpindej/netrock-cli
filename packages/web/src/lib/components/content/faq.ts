@@ -51,7 +51,7 @@ export const faqGroups: FaqGroup[] = [
 			),
 			entry(
 				'Does it work on Windows?',
-				'Yes. Use the PowerShell setup script, `.\\setup.ps1`, instead of `./setup.sh`. Docker Desktop, the .NET 10 SDK and Git are required.'
+				'Yes. Use the PowerShell setup script, `.\\setup.ps1`, instead of `./setup.sh`. Docker Desktop, the .NET 10 SDK and Git are required. With the SvelteKit frontend you also need Node.js 24 or later with `corepack enable`.'
 			),
 			entry(
 				'Why SvelteKit with a .NET backend?',
@@ -59,7 +59,7 @@ export const faqGroups: FaqGroup[] = [
 			),
 			entry(
 				'Is this too much for a small project?',
-				`That is what feature selection is for. Minimal is ${minimalFiles} files with no authentication. Add auth, jobs or email when you need them; what you leave out does not ship.`
+				`That is what feature selection is for. Minimal is ${minimalFiles} files as an API only project, with no authentication. Add auth, jobs or email when you need them; what you leave out does not ship.`
 			),
 			entry(
 				'Will there be other frontends?',
@@ -118,7 +118,7 @@ export const faqGroups: FaqGroup[] = [
 			),
 			entry(
 				'What is the license?',
-				'The generator and the NETrock template are MIT licensed. Generated projects ship without a LICENSE file, so you choose the license for your code.'
+				'The generator and the NETrock template are MIT licensed. Generated projects include the NETrock MIT `LICENSE` file; replace it with your own license before you publish your code.'
 			)
 		]
 	}
