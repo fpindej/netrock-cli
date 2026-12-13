@@ -176,7 +176,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'SvelteKit frontend',
 		description: 'SvelteKit reference frontend that adapts to your selected features',
 		details:
-			'Adds a SvelteKit 5 frontend with Tailwind CSS, shadcn-svelte components, i18n (Paraglide), dark/light themes, and a responsive sidebar layout. Includes an API proxy, typed API client with openapi-typescript code generation, backend health monitoring, a command palette, keyboard shortcuts, and form drafts. Pages and components adapt to your selected features. Without auth, ships as a clean dashboard shell.',
+			'Adds a SvelteKit frontend (Svelte 5) with Tailwind CSS, shadcn-svelte components, i18n (Paraglide), dark/light themes, and a responsive sidebar layout. Includes an API proxy, typed API client with openapi-typescript code generation, backend health monitoring, a command palette, keyboard shortcuts, and form drafts. Pages and components adapt to your selected features. Without auth, ships as a clean dashboard shell.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
