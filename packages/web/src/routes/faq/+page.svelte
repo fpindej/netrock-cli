@@ -16,7 +16,7 @@
 			<a
 				href="https://github.com/fpindej/netrock/discussions"
 				rel="noopener noreferrer"
-				class="py-1 text-accent-text underline-offset-4 hover:underline focus-visible:underline"
+				class="py-1 text-accent-text underline decoration-1 underline-offset-4 hover:decoration-2"
 				>Open a discussion</a
 			>.
 		</p>

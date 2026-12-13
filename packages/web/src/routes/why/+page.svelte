@@ -13,7 +13,7 @@
 	// Runs at prerender only (csr is off), so the layout costs the browser nothing
 	const graph = layoutDependencyGraph(featureDefinitions);
 
-	const link = 'py-1 text-accent-text underline-offset-4 hover:underline focus-visible:underline';
+	const link = 'py-1 text-accent-text underline decoration-1 underline-offset-4 hover:decoration-2';
 </script>
 
 <Seo {...pageMeta.why} />
