@@ -161,8 +161,11 @@ Some behaviour depends on `ASPNETCORE_ENVIRONMENT`:
 <!-- @feature email -->
 | Email delivery | `Email__Enabled=true`, `Email__Smtp__*` | API | Off by default outside Development ([Email](#email)) |
 <!-- @end -->
-<!-- @feature captcha -->
+<!-- @feature captcha+frontend -->
 | CAPTCHA | `Captcha__SecretKey` (API), `TURNSTILE_SITE_KEY` (frontend) | Both | Replace the Turnstile dev keys; site key read at runtime |
+<!-- @end -->
+<!-- @feature captcha+!frontend -->
+| CAPTCHA | `Captcha__SecretKey` | API | Replace the Turnstile dev secret key |
 <!-- @end -->
 <!-- @feature file-storage -->
 | File storage | `FileStorage__*` | API | [File Storage](#file-storage) |
