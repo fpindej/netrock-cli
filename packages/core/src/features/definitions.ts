@@ -87,7 +87,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Background jobs',
 		description: 'Hangfire job scheduling with PostgreSQL storage',
 		details:
-			'Adds Hangfire for background job processing with PostgreSQL-backed storage. Includes fire-and-forget jobs, recurring job scheduling with cron expressions, an admin API for managing jobs (trigger, pause, resume, remove, restore) guarded by a per-job mutation lock, and example recurring jobs for expired token cleanup. With Audit trail selected, every platform job action is audited.',
+			'Adds Hangfire for background job processing with PostgreSQL-backed storage. Includes fire-and-forget jobs, recurring job scheduling with cron expressions and a job management service guarded by a per-job mutation lock. With Authentication selected, also adds an admin API for managing jobs (trigger, pause, resume, remove, restore) and recurring cleanup jobs for expired tokens. With Audit trail selected, every platform job action is audited.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
@@ -131,7 +131,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Admin panel',
 		description: 'User management, role levels, platform administration',
 		details:
-			'Adds permission-based admin API endpoints for managing users (lock, unlock, delete, assign roles by level), custom roles (create, edit permissions, delete) and browsing audit logs. Roles are ordered levels: a placement API moves a role relative to others and the server picks the rank, and a per-user role-assignment view lists removable and assignable roles with lock reasons. Includes a full admin UI with Administration and Platform navigation, a role ladder with a Move dialog and drag and drop, data tables, and role permission editors.',
+			'Adds permission-based admin API endpoints for managing users (invite, lock, unlock, delete, verify email, send password reset, assign roles by level, and disable 2FA when two-factor authentication is selected), custom roles (create, edit permissions, delete) and browsing audit logs. Roles are ordered levels: a placement API moves a role relative to others and the server picks the rank, and a per-user role-assignment view lists removable and assignable roles with lock reasons. With the frontend selected, includes a full admin UI with Administration and Platform navigation, a role ladder with a Move dialog and drag and drop, data tables, and role permission editors.',
 		dependencies: ['auth', 'audit'],
 		required: false,
 		defaultEnabled: true,
