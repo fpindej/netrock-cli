@@ -305,7 +305,7 @@ The app runs the OAuth 2.0 authorization code flow itself over `HttpClient`, not
 
 Every endpoint that needs authority declares `[RequirePermission]` with an atomic permission such as `users.view`, `users.manage` or `roles.manage`.
 
-- **One check.** `PermissionEvaluator` (Application layer) alone decides whether held permissions cover a required one; the policy handler, `IUserContext.HasPermission`, the escalation guard, the user assignment rule and role management delegate to it.
+- **One check.** `PermissionEvaluator` (Application layer) alone decides whether held permissions cover a required one; the policy handler<!-- @feature admin -->, `IUserContext.HasPermission`, the escalation guard, the user assignment rule and role management<!-- @end --><!-- @feature !admin --> and `IUserContext.HasPermission`<!-- @end --> delegate to it.
 - **The server decides.** <!-- @feature frontend -->The frontend uses<!-- @end --><!-- @feature !frontend -->Clients may use<!-- @end --> the same claims for route guards, navigation and conditional rendering only.
 
 <!-- @feature admin -->
@@ -374,7 +374,7 @@ Nobody outranks the Superuser, so the API never assigns it: operators come from 
 <!-- @feature admin -->
 - **No PII oracles.** Without `users.view_pii`, admin user search matches only first and last name and orders by last name, first name and id, so neither count nor order reveals whether an email has an account (`AdminUserQueryExtensions`).
 <!-- @end -->
-- **Logs.** The request-completion log omits the query string (it can carry PII such as an admin search term), and log events name the acting user by id only. See [Actors in logs](#actors-in-logs).
+- **Logs.** The request-completion log omits the query string (it can carry PII<!-- @feature admin --> such as an admin search term<!-- @end -->), and log events name the acting user by id only. See [Actors in logs](#actors-in-logs).
 - **Tokens.** The access token carries the user's email claim.
 
 <!-- @end -->
@@ -560,7 +560,7 @@ All failures are ProblemDetails with the `code` below. Assigning a role at or ab
 - The access token carries a SHA-256 hash of the security stamp, checked on every request.
 - Changing a role's permissions or scope rotates its holders' stamps in the same transaction.
 - Holders rotate in chunks, each read right before saving, so routine concurrent row changes (a failed login, for example) only retry that chunk and cannot block a change to a widely held role.
-- Persistent conflicts retry the whole change from fresh rows. After the last attempt, set-permissions returns `roles_permissions_update_conflict` with nothing changed, and the startup seeder aborts naming the role.
+- Persistent conflicts retry the whole change from fresh rows. After the last attempt, <!-- @feature admin -->set-permissions returns `roles_permissions_update_conflict` with nothing changed, and <!-- @end -->the startup seeder aborts naming the role.
 
 ### Refresh token concurrency
 
@@ -605,7 +605,7 @@ All failures are ProblemDetails with the `code` below. Assigning a role at or ab
 - Invalid stored roles (bad `Scope`, out-of-range tenant rank per `RoleRankRules`, `GrantsAllPermissions` on a tenant role) stop startup, and stored platform grants on tenant roles are revoked with an audit row. See [Database and First Start](multitenancy.md#database-and-first-start).
 <!-- @end -->
 <!-- @feature !admin -->
-- Invalid stored roles (bad `Scope`, out-of-range tenant rank per `RoleRankRules`, `GrantsAllPermissions` on a tenant role) stop startup, and stored platform grants on tenant roles are revoked with an audit row.
+- Invalid stored roles (bad `Scope`, out-of-range tenant rank per `RoleRankRules`, `GrantsAllPermissions` on a tenant role) stop startup, and stored platform grants on tenant roles are revoked<!-- @feature audit --> with an audit row<!-- @end -->.
 <!-- @end -->
 
 </details>
@@ -671,7 +671,7 @@ On top of the [error code table](#authorization-error-codes):
 - **Untagged events.** Events written upstream are not tagged, such as the unhandled-exception error (the completion event carries that exception with the same request id and trace id).
 <!-- @end -->
 <!-- @end -->
-- **Naming other users.** `{UserId}` is only the actor. An admin action's target, or the account in an anonymous flow such as token refresh, is `{TargetUserId}`. A failed audit write names its event's user as `{AuditUserId}` (the targeted account on an anonymous sign-in failure).
+- **Naming other users.** `{UserId}` is only the actor. <!-- @feature admin -->An admin action's target, or the account<!-- @end --><!-- @feature !admin -->The account<!-- @end --> in an anonymous flow such as token refresh<!-- @feature admin -->,<!-- @end --> is `{TargetUserId}`.<!-- @feature audit --> A failed audit write names its event's user as `{AuditUserId}` (the targeted account on an anonymous sign-in failure).<!-- @end -->
 - **Where they show.** Structured properties exported to OpenTelemetry; the console line shows only the message.
 
 <!-- @feature auth -->
@@ -686,7 +686,7 @@ The app runs as a single tenant, but a tenancy layer can scope authority at a fe
 
 | Site | Decides |
 |---|---|
-| `IRoleAuthorityResolver` | A user's roles, rank and permissions in a `TenantScope`, joining assignments to roles by id, never by name. Read by tokens, `/users/me`, hierarchy checks, the escalation guard and role management. Scopes other than single-tenant or system resolve no authority. |
+| `IRoleAuthorityResolver` | A user's roles, rank and permissions in a `TenantScope`, joining assignments to roles by id, never by name. Read by tokens<!-- @feature admin -->, `/users/me`, hierarchy checks, the escalation guard and role management<!-- @end --><!-- @feature !admin --> and `/users/me`<!-- @end -->. Scopes other than single-tenant or system resolve no authority. |
 | `RolePermissionPolicy.Effective` | Which stored claims grant anything: defined permissions the role's scope allows. A stored `*` or unknown value grants nothing. |
 <!-- @feature admin -->
 | Escalation guards | `PermissionEscalationGuard` (grant only what you hold); the user assignment rule in `UserAssignmentAuthority` (act only on users you outrank, assign only roles below you whose permissions you hold), which `AdminService` enforces on every user mutation; the role authority rule in `RoleManageAuthority`, which `RoleManagementService` enforces on every role mutation. |
@@ -694,7 +694,7 @@ The app runs as a single tenant, but a tenancy layer can scope authority at a fe
 <!-- @feature admin -->
 | Role read models | What the caller may do with each role (`GET /api/v1/admin/roles`, `GET /api/v1/admin/roles/{id}`), the caller's own rank and rank range (`GET /api/v1/admin/roles/authority`), what the caller may do with one user's roles and account (`GET /api/v1/admin/users/{id}/role-assignment`) and where the caller may move a role (`GET /api/v1/admin/roles/{id}/placements`). Read-only projections of `RoleManageAuthority`, `UserAssignmentAuthority`, `RoleRankRules` and `RolePlacementCalculator` over the resolver's authority (the caller's and the user's) in the current scope, never a separate rule. The role catalog they list comes from one loader, `RoleCatalogReader`, the one place its tenant filter goes; role detail and the role and user mutations load roles themselves, except the role move, which reads the whole catalog through the same loader ([roadmap](multitenancy.md#roadmap) step 5). |
 <!-- @end -->
-| `IPlatformOperatorGuard` | The lockout invariant, checked before and after the change in one serializable transaction (self-delete, admin delete, role removal). |
+| `IPlatformOperatorGuard` | The lockout invariant, checked before and after the change in one serializable transaction (self-delete<!-- @feature admin -->, admin delete, role removal<!-- @end -->). |
 | `PermissionEvaluator` | Whether held claims cover a required permission, honoring the wildcard. |
 
 Rules across them:
