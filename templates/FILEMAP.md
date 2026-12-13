@@ -6,7 +6,7 @@ Quick-reference for "when you change X, also update Y" and "where does X live?"
 
 ---
 
-## Top 5 Most Common Changes
+## <!-- @feature auth+frontend -->Top 5 <!-- @end -->Most Common Changes
 
 | Change | Must also update |
 |---|---|
@@ -82,7 +82,7 @@ Quick-reference for "when you change X, also update Y" and "where does X live?"
 | **`Result.cs`** / **`Error.cs`** (Shared - change pattern) | Every service + every controller that matches on `Result`; `ProblemFactory` |
 | **`ProblemFactory`** (WebApi - ProblemDetails shape, `code` extension) | `ProblemDetailsSchemaTransformer` (OpenAPI), `ExceptionHandlingMiddleware`, `OriginValidationMiddleware`, `RateLimiterExtensions`<!-- @feature auth -->, `ProblemDetailsAuthorizationHandler`<!-- @end -->, `Program.cs` (`EnsureCode`)<!-- @feature auth -->, `ProblemDetailsAssert` + `ProblemDetailsCodeTests` (Api.Tests)<!-- @end --><!-- @feature frontend -->, frontend `v1.d.ts` regeneration<!-- @end --> |
 | **Application interface** (change signature) | Infrastructure service implementation, controller calling the service |
-| **Application DTO** (add/rename/remove field) | Infrastructure service, WebApi mapper, WebApi request/response DTO, frontend types |
+| **Application DTO** (add/rename/remove field) | Infrastructure service, WebApi mapper, WebApi request/response DTO<!-- @feature frontend -->, frontend types<!-- @end --> |
 | **Infrastructure Options class** | `appsettings.json`, `appsettings.Development.json` (excluded from production publish - see `StripDevConfig`), DI registration |
 <!-- @feature frontend -->
 | **WebApi controller** (change route/method) | Frontend API calls, `v1.d.ts` regeneration |
@@ -177,7 +177,7 @@ Quick-reference for "when you change X, also update Y" and "where does X live?"
 | **`IPlatformOperatorGuard`** / **`PlatformOperatorCapture`** (Infrastructure/Identity - platform-operator lockout invariant; shared `RoleAuthorityRules.IsPlatformOperatorRoleExpression` predicate, joins roles by id) | `UserService.DeleteAccountAsync` (capture for user deletion)<!-- @feature admin -->, `AdminService.DeleteUserAsync` (capture for user deletion), `AdminService.RemoveRoleAsync` (capture for role removal); all three capture and call `RecheckAsync` inside their<!-- @end --><!-- @feature !admin -->; it captures and calls `RecheckAsync` inside its<!-- @end --> SERIALIZABLE (relational) transaction on every attempt of the retrying execution strategy, resetting the change tracker and reloading the user on retry; registered in `AddUserContext`; `PlatformOperatorGuardTests`, plus lockout tests in <!-- @feature admin -->`AdminServiceTests` and <!-- @end -->`UserServiceTests` (wiring); `docs/security.md` (Multitenancy seam) |
 <!-- @end -->
 | **`TenantScope`** / **`ITenantContext`** (Application/Tenancy - tenant scope seam) | `TenantContext` + `AddTenantContext` (Infrastructure/Tenancy, called from `Program.cs`)<!-- @feature auth -->, request-path resolver callers (`UserService`<!-- @end --><!-- @feature admin -->, `AdminService`, `PermissionEscalationGuard`, `RoleManagementService`<!-- @end --><!-- @feature auth -->)<!-- @end --><!-- @feature jobs -->, job dispatcher (`ApplicationBuilderExtensions.RunJobAsync` sets `System`)<!-- @end -->; `TenantScopeTests` (Unit), <!-- @feature auth -->`TenantContextTests` (Component), <!-- @end -->`TenancyTests` (Architecture); <!-- @feature admin -->`docs/multitenancy.md` (roadmap) and <!-- @end -->`docs/architecture.md` (Authority and Tenancy) |
-| **`ITenantScopeSetter`** (Infrastructure/Tenancy - internal, not in DI) | Only `TenantContext` and the job dispatcher may depend on it (`TenancyTests` enforces); never inject it into request code |
+| **`ITenantScopeSetter`** (Infrastructure/Tenancy - internal, not in DI) | Only `TenantContext`<!-- @feature jobs --> and the job dispatcher<!-- @end --> may depend on it (`TenancyTests` enforces); never inject it into request code |
 <!-- @feature jobs -->
 | **Job dispatcher** (`ApplicationBuilderExtensions.ExecuteJobAsync`) | Keep the public `ExecuteJobAsync(string)` signature (Hangfire persists it; `JobManagementService` references it); scope setup and the `ActorScope` `system` log tag live in `RunJobAsync`; <!-- @feature auth -->`TenantContextTests`, <!-- @end -->`JobDispatcherLogEnrichmentTests` |
 <!-- @end -->
@@ -315,9 +315,9 @@ Quick-reference for "when you change X, also update Y" and "where does X live?"
 | **Backend auth/cookie behavior** | Frontend `$lib/auth/middleware.ts` (refresh logic), `$lib/auth/auth.ts` |
 <!-- @end -->
 <!-- @end -->
-| **`appsettings.Development.json`** (add dev config override) | Keep standalone defaults (ConnectionStrings, FileStorage, JWT key) in sync with `MyProject.AppHost/appsettings.json` parameters |
+| **`appsettings.Development.json`** (add dev config override) | Keep standalone defaults (ConnectionStrings<!-- @feature file-storage -->, FileStorage<!-- @end --><!-- @feature auth -->, JWT key<!-- @end -->) in sync with `MyProject.AppHost/appsettings.json` parameters |
 <!-- @feature frontend -->
-| **`.env.example`** (frontend) | `src/frontend/.env.test` if new `PUBLIC_*` var added; `MyProject.AppHost/Program.cs` if a var is also injected by Aspire (`API_URL`, `TURNSTILE_SITE_KEY` test key in run mode) |
+| **`.env.example`** (frontend) | `src/frontend/.env.test` if new `PUBLIC_*` var added; `MyProject.AppHost/Program.cs` if a var is also injected by Aspire (`API_URL`<!-- @feature captcha -->, `TURNSTILE_SITE_KEY` test key in run mode<!-- @end -->) |
 | **`.env.test`** (frontend) | `ci.yml` loads it via `cp .env.test .env`; keep in sync with `.env.example` vars |
 <!-- @end -->
 | **`MyProject.AppHost/Program.cs`** (add env var or parameter) | Verify `appsettings.Development.json` standalone defaults match<!-- @feature frontend -->; frontend env vars (`API_URL`<!-- @end --><!-- @feature frontend+captcha -->, run-mode `TURNSTILE_SITE_KEY` test key<!-- @end --><!-- @feature frontend -->) override `src/frontend/.env*` files, so keep `.env.example` in sync<!-- @end --> |
@@ -395,7 +395,7 @@ src/frontend/src/
   lib/types/        index.ts (type aliases)
 <!-- @end -->
   lib/utils/        ui.ts (cn())<!-- @feature auth -->, permissions.ts<!-- @end --><!-- @feature audit -->, audit.ts<!-- @end -->, platform.ts<!-- @feature admin -->, roles.ts, role-ladder.ts, role-placement.ts, role-drag.ts, role-position.ts, role-assignment.ts<!-- @end --><!-- @feature jobs -->, jobs.ts<!-- @end -->, form-draft.ts
-  messages/         {locale}/*.json (core, dashboard, auth, admin, jobs, audit, 2fa, oauth, avatars)
+  messages/         {locale}/*.json (core, dashboard<!-- @feature auth -->, auth<!-- @end --><!-- @feature admin -->, admin<!-- @end --><!-- @feature jobs -->, jobs<!-- @end --><!-- @feature audit -->, audit<!-- @end --><!-- @feature 2fa -->, 2fa<!-- @end --><!-- @feature oauth -->, oauth<!-- @end --><!-- @feature avatars -->, avatars<!-- @end -->)
   routes/(app)/     {feature}/+page.svelte, +page.server.ts
 <!-- @feature auth -->
   routes/(public)/  login/+page.svelte
@@ -538,7 +538,7 @@ src/backend/tests/
 | `src/frontend/src/lib/api/v1.d.ts` | Generated types (never hand-edit) |
 | `src/frontend/.env.test` | CI + test environment defaults (loaded by `ci.yml`) |
 <!-- @end -->
-| `src/backend/MyProject.WebApi/appsettings.Testing.json` | Test environment config (disables Hangfire, caching, CORS) |
+| `src/backend/MyProject.WebApi/appsettings.Testing.json` | Test environment config (disables <!-- @feature jobs -->Hangfire, <!-- @end --><!-- @feature auth -->caching, <!-- @end -->CORS) |
 <!-- @feature auth -->
 | `src/backend/tests/MyProject.Api.Tests/Fixtures/CustomWebApplicationFactory.cs` | Test host configuration for API tests |
 <!-- @end -->
