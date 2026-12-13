@@ -30,7 +30,7 @@
 <!-- @feature frontend -->
 | SvelteKit frontend | Serves the UI and proxies `/api/*` to the API (BFF) | Base port (13000 by default); 5173 with bare `pnpm dev` | Container on port 3000 |
 <!-- @end -->
-| .NET API | The public API: controllers, auth, business logic | Base port + 2 (13002 by default) | Container on port 8080 |
+| .NET API | The public API: controllers, <!-- @feature auth -->auth, <!-- @end -->business logic | Base port + 2 (13002 by default) | Container on port 8080 |
 <!-- @feature audit -->
 <!-- @feature jobs -->
 <!-- @feature auth -->
@@ -336,7 +336,7 @@ Every role has `Tenant` or `Platform` scope. The seeded Superuser, the platform 
 | `MyProject.Api.Tests` | The full HTTP pipeline: status codes, auth gates, ProblemDetails shape, validators, response contracts, permission enforcement |
 <!-- @end -->
 <!-- @end -->
-| `MyProject.Architecture.Tests` | Layer direction, naming, access modifiers, the authority seams (raw role-claim readers, who may enter the system tenant scope, log enrichment reading only the user id), and the console-only bootstrap logger used only by `Program` |
+| `MyProject.Architecture.Tests` | Layer direction, naming, access modifiers, the authority seams (<!-- @feature auth -->raw role-claim readers, <!-- @end -->who may enter the system tenant scope<!-- @feature auth -->, log enrichment reading only the user id<!-- @end -->), and the console-only bootstrap logger used only by `Program` |
 
 Run them all from the repository root:
 
@@ -402,7 +402,7 @@ src/
 <!-- @end -->
 <!-- @end -->
     |   |   |-- common/           # PageHeader, EmptyState, FieldError
-    |   |   |-- dashboard/        # Account status, quick actions, guides
+    |   |   |-- dashboard/        # <!-- @feature auth -->Account status, quick actions, guides<!-- @end --><!-- @feature !auth -->Developer guide<!-- @end -->
     |   |   |-- layout/           # Sidebar, header, command palette, theme, language
 <!-- @feature oauth -->
     |   |   |-- oauth/            # Provider buttons, connected accounts, icons
