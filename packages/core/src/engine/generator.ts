@@ -11,6 +11,7 @@ import { featureDefinitions } from '../features/definitions.js';
 import { processTemplate } from './processor.js';
 import { deriveNames, substituteNamespace, substitutePathNamespace } from './naming.js';
 import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
+import { resolvePorts, substitutePlaceholders, DEFAULT_SUPERUSER } from './placeholders.js';
 
 /**
  * Generates a complete project from templates and configuration.
@@ -20,7 +21,7 @@ import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
  * 2. Collects template files for enabled features (text and binary separately)
  * 3. Processes conditional `@feature` markers in templated text files
  * 4. Substitutes the project namespace in content and paths
- * 5. Replaces secret placeholders with generated values
+ * 5. Replaces port, slug, secret and superuser placeholders
  * 6. Passes binary files through with path substitution only
  * 7. Returns the complete set of generated files
  *
@@ -30,6 +31,8 @@ import { generateJwtSecret, generateEncryptionKey } from './secrets.js';
  */
 export function generateProject(config: GeneratorConfig, source: TemplateSource): GeneratedProject {
 	const names = deriveNames(config.projectName);
+	const ports = resolvePorts(config.basePort);
+	const superuser = config.superuser ?? DEFAULT_SUPERUSER;
 	const secrets = {
 		jwtSecret: generateJwtSecret(),
 		encryptionKey: generateEncryptionKey()
@@ -66,13 +69,8 @@ export function generateProject(config: GeneratorConfig, source: TemplateSource)
 		// Substitute namespace placeholders
 		content = substituteNamespace(content, names);
 
-		// Substitute secret and config placeholders
-		content = content
-			.replaceAll('{INIT_JWT_SECRET}', secrets.jwtSecret)
-			.replaceAll('{INIT_ENCRYPTION_KEY}', secrets.encryptionKey)
-			.replaceAll('{INIT_PROJECT_SLUG}', names.kebabCase)
-			.replaceAll('{INIT_FRONTEND_PORT}', '5173')
-			.replaceAll('{INIT_API_PORT}', '5175');
+		// Substitute ports, slug, secrets and the dev superuser, like netrock's init
+		content = substitutePlaceholders(content, { names, ports, secrets, superuser });
 
 		// Skip files that become empty after template processing
 		if (templated && content.trim() === '') continue;
@@ -96,6 +94,7 @@ export function generateProject(config: GeneratorConfig, source: TemplateSource)
 		files,
 		binaryFiles,
 		names,
+		ports,
 		secrets,
 		summary: {
 			totalFiles: files.length + binaryFiles.length,

@@ -1,5 +1,6 @@
 import type { FeatureId } from '../features/types.js';
 import type { ProjectNames } from './naming.js';
+import type { ProjectPorts, Superuser } from './placeholders.js';
 
 /** Configuration for project generation. */
 export interface GeneratorConfig {
@@ -15,6 +16,12 @@ export interface GeneratorConfig {
 	 * Omitted features use all default-enabled options from their definition.
 	 */
 	featureOptions?: Map<FeatureId, Set<string>>;
+
+	/** Base port for local development; the stack uses base to base+10. Default 13000. */
+	basePort?: number;
+
+	/** Dev superuser seeded in development. Defaults to netrock's dev credentials. */
+	superuser?: Superuser;
 }
 
 /** A single generated text file ready for output. */
@@ -45,6 +52,9 @@ export interface GeneratedProject {
 
 	/** The derived project name formats. */
 	names: ProjectNames;
+
+	/** Local ports derived from the base port. */
+	ports: ProjectPorts;
 
 	/** Generated secrets for the project. */
 	secrets: {

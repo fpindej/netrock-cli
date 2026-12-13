@@ -1,38 +1,47 @@
 import { describe, it, expect } from 'vitest';
-import { generateJwtSecret, generateEncryptionKey, generateSecret } from '../../src/engine/secrets.js';
+import {
+	generateJwtSecret,
+	generateEncryptionKey,
+	generateSecret
+} from '../../src/engine/secrets.js';
 
 describe('generateSecret', () => {
-	it('produces base64 output', () => {
-		const secret = generateSecret(32);
-		// Base64 should only contain these characters
-		expect(secret).toMatch(/^[A-Za-z0-9+/]+=*$/);
+	it('produces only alphanumeric characters, like netrock init', () => {
+		expect(generateSecret(256)).toMatch(/^[A-Za-z0-9]+$/);
 	});
 
-	it('produces correct length for 32 bytes', () => {
-		const secret = generateSecret(32);
-		// 32 bytes = 44 base64 chars (with padding)
-		expect(secret.length).toBe(44);
+	it('defaults to 64 characters', () => {
+		expect(generateSecret()).toHaveLength(64);
+	});
+
+	it('honors the requested length', () => {
+		expect(generateSecret(1)).toHaveLength(1);
+		expect(generateSecret(32)).toHaveLength(32);
+		expect(generateSecret(100)).toHaveLength(100);
 	});
 
 	it('produces unique values', () => {
-		const a = generateSecret(32);
-		const b = generateSecret(32);
-		expect(a).not.toBe(b);
+		expect(generateSecret()).not.toBe(generateSecret());
+	});
+
+	it('uses the whole alphabet', () => {
+		const seen = new Set(generateSecret(10_000));
+		expect(seen.size).toBe(62);
 	});
 });
 
 describe('generateJwtSecret', () => {
-	it('produces a long enough secret for HMAC SHA-256', () => {
-		const secret = generateJwtSecret();
-		// 64 bytes = 88 base64 chars
-		expect(secret.length).toBeGreaterThanOrEqual(88);
+	it('produces 64 alphanumeric characters (above the HMAC SHA-256 minimum)', () => {
+		expect(generateJwtSecret()).toMatch(/^[A-Za-z0-9]{64}$/);
 	});
 });
 
 describe('generateEncryptionKey', () => {
-	it('produces a 32-byte key', () => {
-		const key = generateEncryptionKey();
-		// 32 bytes = 44 base64 chars
-		expect(key.length).toBe(44);
+	it('produces 64 alphanumeric characters', () => {
+		expect(generateEncryptionKey()).toMatch(/^[A-Za-z0-9]{64}$/);
+	});
+
+	it('differs from the JWT secret', () => {
+		expect(generateEncryptionKey()).not.toBe(generateJwtSecret());
 	});
 });
