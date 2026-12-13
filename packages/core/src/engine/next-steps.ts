@@ -131,7 +131,7 @@ export function getNextSteps(input: NextStepsInput): NextSteps {
 
 	const email = input.superuserEmail ?? DEFAULT_SUPERUSER.email;
 	const signIn = features.has('auth')
-		? `Sign in as ${email} with the password you set (local development only).`
+		? `Sign in as ${email} with the dev password from src/backend/${names.pascalCase}.WebApi/appsettings.Development.json (local development only).`
 		: null;
 
 	return { prerequisites, steps, urls, signIn };

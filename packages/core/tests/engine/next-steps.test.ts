@@ -100,11 +100,11 @@ describe('getNextSteps', () => {
 	it('shows the sign-in hint only with auth and never the password', () => {
 		expect(steps(['core']).signIn).toBeNull();
 		expect(steps(['auth']).signIn).toBe(
-			'Sign in as superuser@test.com with the password you set (local development only).'
+			'Sign in as superuser@test.com with the dev password from src/backend/AcmeShop.WebApi/appsettings.Development.json (local development only).'
 		);
 		const custom = steps(['auth'], 13000, 'me@acme.dev');
 		expect(custom.signIn).toBe(
-			'Sign in as me@acme.dev with the password you set (local development only).'
+			'Sign in as me@acme.dev with the dev password from src/backend/AcmeShop.WebApi/appsettings.Development.json (local development only).'
 		);
 		expect(JSON.stringify(custom)).not.toContain('Superuser123!');
 	});
