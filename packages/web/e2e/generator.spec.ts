@@ -19,7 +19,8 @@ test.describe('desktop', () => {
 		expect(box).not.toBeNull();
 		const bottom = (box?.y ?? 0) + (box?.height ?? 0);
 		test.info().annotations.push({ type: 'download-bottom', description: String(bottom) });
-		expect(bottom).toBeLessThan(720);
+		// Keep a margin under the fold so a copy tweak does not push Download below it
+		expect(bottom).toBeLessThan(680);
 	});
 
 	test('the downloaded ZIP matches generateProject for Full, Acme, port 14000', async ({

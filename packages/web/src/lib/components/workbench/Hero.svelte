@@ -21,12 +21,13 @@
 			</h1>
 		</div>
 		<div class="min-w-0 lg:col-span-5">
-			<p class="text-lead text-text-secondary max-w-[62ch]">
+			<!-- Body size beside the H1 until 1536px keeps the band short enough for Download above the fold -->
+			<p class="text-lead lg:text-body 2xl:text-lead text-text-secondary max-w-[62ch]">
 				Pick features, name your project, download a ZIP. You get a Clean Architecture API and an
 				optional SvelteKit frontend with auth, roles, admin, jobs, email and storage already wired.
 				One script builds it, creates the first migration, runs the tests and commits.
 			</p>
-			<ul class="mt-3 flex flex-wrap gap-2" aria-label="Stack">
+			<ul class="mt-3 flex flex-wrap gap-2 lg:mt-2 2xl:mt-3" aria-label="Stack">
 				{#each chips as chip (chip)}
 					<li
 						class="bg-raised text-text-secondary inline-flex h-7 items-center rounded-control px-2.5 font-mono text-xs"
