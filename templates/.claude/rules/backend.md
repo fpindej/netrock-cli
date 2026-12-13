@@ -118,7 +118,7 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 ## Audit
 
 - `AuditEvent` is append-only, not a `BaseEntity`, no FK on `UserId` (users are hard-deleted), logged fire-and-forget (a failure never breaks the operation).
-- `targetEntityType` from `AuditTargetTypes`, never a literal (the admin trail filters on it). Non-Guid ids (job ids, provider names) go in metadata. Platform actions add `authorityScope = AuditAuthorityScopes.Platform` as the last metadata key. Metadata via `JsonSerializer.Serialize`, never interpolation.
+- `targetEntityType` from `AuditTargetTypes`, never a literal (the admin trail filters on it). Non-Guid ids<!-- @feature jobs --> (job ids<!-- @end --><!-- @feature jobs+oauth -->, provider names<!-- @end --><!-- @feature !jobs+oauth --> (provider names<!-- @end --><!-- @feature jobs -->)<!-- @end --><!-- @feature !jobs+oauth -->)<!-- @end --> go in metadata. Platform actions add `authorityScope = AuditAuthorityScopes.Platform` as the last metadata key. Metadata via `JsonSerializer.Serialize`, never interpolation.
 
 <!-- @end -->
 ## Logging
