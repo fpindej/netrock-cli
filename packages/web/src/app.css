@@ -1,94 +1,202 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens. Dark theme only. Contrast ratios (WCAG 2.x relative luminance)
+ * are listed against bg #0b0d10 / surface #12151a / raised #1a1e25 /
+ * code #07080a / accent-tint #2a1810.
+ */
 @theme {
-	--font-sans: 'Inter', system-ui, sans-serif;
-	--font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-mono:
+		'JetBrains Mono', 'JBM Fallback', ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas,
+		monospace;
 
-	--color-bg: #08080d;
-	--color-surface: #111118;
-	--color-surface-raised: #191922;
-	--color-border-subtle: #222233;
-	--color-border-active: #334155;
+	/* Surfaces */
+	--color-bg: #0b0d10; /* page; inline on <html> */
+	--color-surface: #12151a; /* cards, panels, header menu */
+	--color-raised: #1a1e25; /* inputs, chips, hover */
+	--color-code: #07080a; /* file viewer, command blocks */
+	--color-accent-tint: #2a1810; /* selected card background, diff fade start */
 
-	--color-text-primary: #ececf1;
-	--color-text-secondary: #8e8ea0;
-	--color-text-muted: #555566;
+	/* Text */
+	--color-text: #eceef1; /* 16.74 / 15.74 / 14.38 / 17.24 / 14.61 */
+	--color-text-secondary: #a8afba; /* 8.81 / 8.28 / 7.57 / 9.07 / 7.69 */
+	--color-text-muted: #8b939f; /* 6.27 / 5.90 / 5.39 / 6.46 / 5.48; minimum for any text */
 
-	--color-accent: #06b6d4;
-	--color-accent-light: #22d3ee;
-	--color-accent-dim: #06b6d415;
+	/* Accent (NETrock brand orange) */
+	--color-accent: #ff6b35; /* 6.86 / 6.45 / 5.90 / 7.07 / 5.99; fills, selected borders */
+	--color-accent-text: #ff8a5c; /* 8.38 / 7.88 / 7.20 / 8.63 / 7.31; links, accent text */
+	--color-accent-hi: #ffa47e; /* 10.07 / 9.46 / 8.65 / 10.36 / 8.79; focus ring, primary hover */
+	--color-on-accent: #0b0d10; /* 6.86 on accent, 10.07 on accent-hi */
 
-	--color-emerald: #10b981;
-	--color-emerald-dim: #10b98115;
+	/* Borders */
+	--color-border-subtle: #262b33; /* 1.37 / 1.29 / 1.17 / 1.41 / 1.19; decorative only */
+	--color-border-control: #6b7583; /* 4.17 / 3.92 / 3.58 / 4.29 / 3.64; controls (1.4.11) */
 
-	--color-amber: #f59e0b;
-	--color-amber-dim: #f59e0b14;
+	/* Status (always paired with an icon and text) */
+	--color-success: #5ee08f; /* 11.61 / 10.92 / 9.98 / 11.96 / 10.14 */
+	--color-warning: #f5c451; /* 11.95 / 11.24 / 10.27 / 12.30 / 10.43 */
+	--color-danger: #ff7b7b; /* 7.76 / 7.29 / 6.66 / 7.99 / 6.77 */
+	--color-info: #7cc7ff; /* 10.63 / 9.99 / 9.13 / 10.94 / 9.28 */
+
+	/* Type scale (16px root) */
+	--text-display: clamp(2rem, 1.1rem + 3.6vw, 3.25rem);
+	--text-display--line-height: 1.05;
+	--text-display--font-weight: 700;
+	--text-display--letter-spacing: -0.02em;
+	--text-h1-page: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
+	--text-h1-page--line-height: 1.15;
+	--text-h1-page--font-weight: 700;
+	--text-h2: clamp(1.5rem, 1.2rem + 1.2vw, 1.75rem);
+	--text-h2--line-height: 1.25;
+	--text-h2--font-weight: 650;
+	--text-h3: 1.25rem;
+	--text-h3--line-height: 1.3;
+	--text-h3--font-weight: 600;
+	--text-lead: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+	--text-lead--line-height: 1.55;
+	--text-body: 1rem;
+	--text-body--line-height: 1.55;
+	--text-small: 0.875rem;
+	--text-small--line-height: 1.5;
+	--text-caption: 0.8125rem;
+	--text-caption--line-height: 1.45;
+	--text-label: 0.75rem; /* mono, uppercase, the minimum size anywhere */
+	--text-label--line-height: 1.4;
+	--text-label--font-weight: 500;
+	--text-label--letter-spacing: 0.08em;
+	--text-snippet: 0.8125rem; /* mono code; not text-code, which is the code background color */
+	--text-snippet--line-height: 1.6;
+
+	/* Radii */
+	--radius-control: 6px; /* controls, chips, buttons */
+	--radius-card: 10px;
+	--radius-panel: 14px; /* panels, dialogs */
+
+	/* Motion */
+	--ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--duration-hover: 120ms;
+	--duration-state: 180ms;
+	--duration-panel: 240ms;
+
+	/* Ultrawide gutter dot grid */
+	--breakpoint-3xl: 100rem;
 }
 
-html {
-	background-color: var(--color-bg);
-	color: var(--color-text-primary);
-	scroll-behavior: smooth;
+@font-face {
+	font-family: 'JetBrains Mono';
+	src: url('/fonts/jbmono-var-latin.woff2') format('woff2');
+	font-weight: 400 700;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+2013, U+2018-201D, U+2022, U+2026, U+2190-2193;
 }
 
-body {
-	font-family: var(--font-sans);
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+/* Metric-matched fallback so the swap shifts no layout (JetBrains Mono: advance 0.6em, ascent 1.02, descent 0.3) */
+@font-face {
+	font-family: 'JBM Fallback';
+	src: local('Menlo'), local('Consolas'), local('DejaVu Sans Mono');
+	size-adjust: 99.7%;
+	ascent-override: 102.3%;
+	descent-override: 30.1%;
+	line-gap-override: 0%;
 }
 
-::selection {
-	background-color: #06b6d459;
-}
-
-/* Typewriter animation */
-@keyframes typewriter {
-	from {
-		max-width: 0;
+@layer base {
+	html {
+		color-scheme: dark;
+		background-color: var(--color-bg);
+		color: var(--color-text);
+		scroll-padding-top: 72px;
+		-webkit-text-size-adjust: 100%;
 	}
-	to {
-		max-width: 8ch;
-	}
-}
 
-@keyframes blink {
-	0%,
-	100% {
-		opacity: 1;
+	@media (max-height: 479px) {
+		html {
+			scroll-padding-top: 64px;
+		}
 	}
-	50% {
+
+	/* viewport-fit=cover extends the page under notches; keep content out of the cutouts */
+	body {
+		padding-left: env(safe-area-inset-left, 0px);
+		padding-right: env(safe-area-inset-right, 0px);
+		font-family: var(--font-sans);
+		font-size: var(--text-body);
+		line-height: var(--text-body--line-height);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+	}
+
+	/* Commands, URLs and paths read literally: no "://" or "--" ligatures */
+	code,
+	pre,
+	kbd,
+	samp,
+	.font-mono {
+		font-variant-ligatures: none;
+	}
+
+	::selection {
+		background-color: rgb(255 107 53 / 0.35);
+	}
+
+	:focus {
+		outline: none;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent-hi);
+		outline-offset: 2px;
+	}
+
+	/* Tab and panel swaps fade in; components add the class only after the first swap, never on load */
+	@keyframes panel-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	.panel-swap:not([hidden]) {
+		animation: panel-in var(--duration-panel) var(--ease-enter);
+	}
+
+	/* Pre-hide below-the-fold reveals only when JS runs and motion is allowed (see app.html) */
+	html.motion [data-reveal] {
 		opacity: 0;
+		transform: translateY(12px);
 	}
-}
 
-.typewriter {
-	display: inline-flex;
-	overflow: hidden;
-	white-space: nowrap;
-	animation: typewriter 1s steps(7) 0.3s both;
-}
+	@media (min-width: 100rem) {
+		body::before {
+			content: '';
+			position: fixed;
+			inset: 0;
+			z-index: -1;
+			pointer-events: none;
+			background-image: radial-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px);
+			background-size: 24px 24px;
+		}
+	}
 
-.cursor-blink {
-	animation: blink 1s step-end infinite;
-}
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
 
-/* Hide scrollbar for horizontal nav strips */
-.scrollbar-hide {
-	-ms-overflow-style: none;
-	scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-	display: none;
-}
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+		}
+	}
 
-/* Scrollbar - Webkit only, Firefox uses default */
-::-webkit-scrollbar {
-	width: 6px;
-}
-::-webkit-scrollbar-track {
-	background: transparent;
-}
-::-webkit-scrollbar-thumb {
-	background: var(--color-border-subtle);
-	border-radius: 3px;
+	@media (forced-colors: active) {
+		:focus-visible {
+			outline-color: Highlight;
+		}
+	}
 }

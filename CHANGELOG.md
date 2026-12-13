@@ -4,7 +4,25 @@ All notable changes to the netrock generator will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.12.0] - 2026-12-13
+
+Tracks NETrock 1.6.1
+
+### Added
+
+- Redesigned netrock.dev: a single-page workbench replaces the step wizard. Name, base port, preset and features sit side by side with a live file count, a browsable file preview, notes on what your selection leaves out, and next steps after download
+- Base port field in the web generator, and share links that keep the whole configuration in the URL
+- New pages: why netrock, FAQ, and a changelog with an Atom feed
+- An architecture diagram of the generated project, a feature dependency graph on the why page, and a "run it" section with the commands for your selection
+
+### Changed
+
+- Generation runs in a Web Worker from a static template asset, so the page stays responsive and the initial JavaScript drops from about 950 KB to under 90 KB gzipped
+- Self-hosted font and no third-party requests
+
 ## [0.11.0] - 2026-12-13
+
+Tracks NETrock 1.6.1
 
 ### Added
 
