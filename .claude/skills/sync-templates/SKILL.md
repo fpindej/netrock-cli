@@ -27,7 +27,7 @@ The source repo is a local clone of `fpindej/netrock` (usually `~/netrock`). Rea
 
 5. **Template repo machinery is not copied**: `init.sh`, `init.ps1`, `.init/` (its `overlay/` files replace the template-identity files instead), `docs/initialization.md`, `docs/sessions/2*.md`, `.claude/skills/init-verify/`, and the template-only workflows. Generated projects get the post-init state.
 
-6. **Placeholders**: new `{INIT_*}` placeholders must be substituted in `packages/core/src/engine/generator.ts`, and the output test must stay free of `{INIT_` and `MyProject`.
+6. **Placeholders**: new `{INIT_*}` placeholders must be substituted by `substitutePlaceholders` in `packages/core/src/engine/placeholders.ts` (extend `PlaceholderValues` and the generator call if the value needs a new source), and the output test must stay free of `{INIT_` and `MyProject`.
 
 7. **Update snapshots**: `pnpm --filter @netrock/core exec vitest run --update`
 

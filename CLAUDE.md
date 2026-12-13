@@ -176,5 +176,5 @@ Templates are synced manually from `fpindej/netrock` (the source project) with t
 - Sync with a three-way merge per file (ours = template, base = last synced netrock commit, theirs = netrock HEAD), then gate new conditional sections with markers
 - Update the relevant manifest's file list; a file inside a .NET project folder only ships when that project's `.csproj` does
 - Generated projects mirror netrock after `init.sh`: ports derive from the base port (default 13000) with the same offsets, and `{INIT_*}` placeholders are filled by `substitutePlaceholders`
-- Verify: `pnpm test`, then `pnpm tsx scripts/parity.ts --reference <init'd netrock clone>` (0 unintended differences), then `pnpm tsx scripts/audit.ts`
+- Verify: `pnpm test && pnpm build`, then `pnpm tsx scripts/parity.ts --reference <init'd netrock clone>` (0 unintended differences), then `pnpm tsx scripts/audit.ts`
 - Record the new last-synced commit here
