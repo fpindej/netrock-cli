@@ -5,7 +5,7 @@ user-invocable: true
 
 ## Backend value
 
-- Keys are `Section:Key` in appsettings and `Section__Key` as env vars (`FileStorage__Endpoint`, `Email__Smtp__Host`).
+- Keys are `Section:Key` in appsettings and `Section__Key` as env vars (<!-- @feature file-storage -->`FileStorage__Endpoint`, <!-- @end --><!-- @feature email -->`Email__Smtp__Host`<!-- @end --><!-- @feature !email -->`ConnectionStrings__Database`<!-- @end -->).
 <!-- @feature auth -->
 - Aspire injects infrastructure connection strings and credentials. Copy the `Authentication__Jwt__Key` wiring in `src/backend/MyProject.AppHost/Program.cs` (an `AddParameter` with a dev default under `Parameters` in the AppHost `appsettings.json`, then `.WithEnvironment(...)` on the api resource).
 <!-- @end -->
@@ -30,7 +30,7 @@ Copy `src/backend/MyProject.Infrastructure/Features/Jobs/Options/JobSchedulingOp
 Copy `src/backend/MyProject.WebApi/Options/HostingOptions.cs` and its registration in `AddHostingConfiguration` (`WebApi/Extensions/HostingExtensions.cs`). For nested sections or cross-field rules, copy `src/backend/MyProject.WebApi/Options/RateLimitingOptions.cs` (`[Required] [ValidateObjectMembers]` on nested objects, `IValidatableObject` for cross-field rules).
 <!-- @end -->
 
-- Location: `Infrastructure/Features/{Feature}/Options/` (top-level exceptions: `Infrastructure/Caching/Options`, `Infrastructure/Persistence/Options`), or `WebApi/Options/` for WebApi-only config.
+- Location: `Infrastructure/Features/{Feature}/Options/`<!-- @feature auth --> (top-level exceptions: `Infrastructure/Caching/Options`, `Infrastructure/Persistence/Options`)<!-- @end -->, or `WebApi/Options/` for WebApi-only config.
 <!-- @feature auth -->
 - API tests run in the Testing environment (`CustomWebApplicationFactory` calls `UseEnvironment("Testing")`). A section with `[Required]` values and `ValidateOnStart` needs values in `appsettings.Testing.json` too, or the test host fails to start.
 <!-- @end -->
