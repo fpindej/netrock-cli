@@ -12,11 +12,11 @@ export function registerCoreManifest(): void {
 			{ path: 'setup.ps1', templated: false },
 
 			// Domain
-			{ path: 'src/backend/MyProject.Domain/Entities/BaseEntity.cs', templated: false },
+			{ path: 'src/backend/MyProject.Domain/Entities/BaseEntity.cs', templated: true },
 			{ path: 'src/backend/MyProject.Domain/MyProject.Domain.csproj', templated: false },
 
 			// Shared
-			{ path: 'src/backend/MyProject.Shared/Error.cs', templated: false },
+			{ path: 'src/backend/MyProject.Shared/Error.cs', templated: true },
 			{ path: 'src/backend/MyProject.Shared/ErrorMessages.cs', templated: true },
 			{ path: 'src/backend/MyProject.Shared/ErrorType.cs', templated: false },
 			{ path: 'src/backend/MyProject.Shared/MyProject.Shared.csproj', templated: false },
@@ -28,7 +28,7 @@ export function registerCoreManifest(): void {
 			{ path: 'src/backend/MyProject.Application/MyProject.Application.csproj', templated: false },
 			{
 				path: 'src/backend/MyProject.Application/Persistence/IBaseEntityRepository.cs',
-				templated: false
+				templated: true
 			},
 
 			// Infrastructure - Persistence
@@ -38,11 +38,11 @@ export function registerCoreManifest(): void {
 			},
 			{
 				path: 'src/backend/MyProject.Infrastructure/Persistence/BaseEntityRepository.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/MyProject.Infrastructure/Persistence/Configurations/BaseEntityConfiguration.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/MyProject.Infrastructure/Persistence/Exceptions/PaginationException.cs',

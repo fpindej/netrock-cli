@@ -8,7 +8,9 @@ namespace MyProject.Infrastructure.Persistence.Configurations;
 /// Base EF Core configuration for all entities extending <see cref="BaseEntity"/>.
 /// Configures primary key, audit columns, and soft-delete index.
 /// </summary>
+// @feature claude
 /// <remarks>Pattern documented in .claude/rules/backend.md.</remarks>
+// @end
 public abstract class BaseEntityConfiguration<TEntity> : IEntityTypeConfiguration<TEntity> where TEntity : BaseEntity
 {
     public virtual void Configure(EntityTypeBuilder<TEntity> builder)

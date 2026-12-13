@@ -3,7 +3,9 @@ namespace MyProject.Domain.Entities;
 /// <summary>
 /// Represents the base class for all entities in the domain, providing common properties and behavior.
 /// </summary>
+// @feature claude
 /// <remarks>Pattern documented in .claude/rules/backend.md.</remarks>
+// @end
 public abstract class BaseEntity
 {
     /// <summary>

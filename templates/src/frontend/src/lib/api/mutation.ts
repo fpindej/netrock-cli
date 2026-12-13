@@ -3,8 +3,10 @@
  *
  * Builds on the pure utilities in `error-handling.ts` by adding UI concerns
  * (toast notifications, i18n messages) for the common mutation response pattern.
+// @feature claude
  *
  * @remarks Pattern documented in .claude/rules/frontend.md.
+// @end
  */
 
 import { toast } from '$lib/components/ui/sonner';

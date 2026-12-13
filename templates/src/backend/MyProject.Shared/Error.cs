@@ -17,7 +17,9 @@ namespace MyProject.Shared;
 /// the rename is listed in <c>ErrorMessagesTests.FrozenRenamedCodes</c>.
 /// Treat codes as a public contract - renaming one is a breaking change for API consumers.
 /// </para>
+// @feature claude
 /// <para>Pattern documented in .claude/rules/backend.md.</para>
+// @end
 /// </remarks>
 /// <param name="Code">The stable, snake_case, machine-readable identifier of the error condition.</param>
 /// <param name="Message">The human-readable, client-facing description of the error.</param>

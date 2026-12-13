@@ -4,8 +4,10 @@
  * All error responses use ProblemDetails (RFC 9457). Provides type-safe
  * parsing and mapping of validation errors, and user-friendly error
  * message extraction from ProblemDetails responses.
+// @feature claude
  *
  * @remarks Pattern documented in .claude/rules/frontend.md.
+// @end
  */
 
 /**

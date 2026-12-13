@@ -12,7 +12,9 @@ namespace MyProject.Infrastructure.Persistence;
 /// <summary>
 /// Generic EF Core implementation of <see cref="IBaseEntityRepository{TEntity}"/> with soft-delete support.
 /// </summary>
+// @feature claude
 /// <remarks>Pattern documented in .claude/rules/backend.md.</remarks>
+// @end
 internal class BaseEntityRepository<TEntity>(
     MyProjectDbContext dbContext,
     ILogger<BaseEntityRepository<TEntity>> logger)
