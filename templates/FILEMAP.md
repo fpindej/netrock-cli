@@ -414,12 +414,12 @@ src/backend/MyProject.Infrastructure/Features/Email/Jobs/
 src/backend/MyProject.Application/Features/Jobs/
   IJobManagementService.cs                            Admin API interface
   Dtos/RecurringJobOutput.cs, ...                     Job DTOs
-src/backend/MyProject.WebApi/Features/Admin/
 <!-- @feature auth -->
+src/backend/MyProject.WebApi/Features/Admin/
   JobsController.cs                                   Admin job endpoints
-<!-- @end -->
   JobsMapper.cs                                       DTO mapping
   Dtos/Jobs/                                          Response DTOs
+<!-- @end -->
 ```
 
 <!-- @end -->

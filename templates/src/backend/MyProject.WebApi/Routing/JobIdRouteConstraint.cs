@@ -1,3 +1,4 @@
+// @feature auth
 using System.Text.RegularExpressions;
 
 namespace MyProject.WebApi.Routing;
@@ -23,3 +24,4 @@ public partial class JobIdRouteConstraint : IRouteConstraint
     [GeneratedRegex(@"^[A-Za-z0-9._-]+$")]
     private static partial Regex Pattern();
 }
+// @end

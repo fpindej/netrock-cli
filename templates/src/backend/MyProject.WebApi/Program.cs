@@ -44,7 +44,7 @@ using MyProject.WebApi.Middlewares;
 using MyProject.WebApi.Routing;
 // @end
 // @feature !admin
-// @feature jobs
+// @feature jobs+auth
 using MyProject.WebApi.Routing;
 // @end
 // @feature !jobs
@@ -171,7 +171,7 @@ try
         // @feature admin
         options.ConstraintMap.Add("roleName", typeof(RoleNameRouteConstraint));
         // @end
-        // @feature jobs
+        // @feature jobs+auth
         options.ConstraintMap.Add("jobId", typeof(JobIdRouteConstraint));
         // @end
         // @feature oauth

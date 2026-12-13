@@ -1,3 +1,4 @@
+// @feature auth
 using JetBrains.Annotations;
 
 namespace MyProject.WebApi.Features.Admin.Dtos.Jobs;
@@ -32,3 +33,4 @@ public class JobExecutionResponse
     /// </summary>
     public string? Error { [UsedImplicitly] get; [UsedImplicitly] init; }
 }
+// @end

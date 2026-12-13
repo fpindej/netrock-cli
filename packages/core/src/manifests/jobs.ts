@@ -78,20 +78,20 @@ export function registerJobsManifest(): void {
 				path: 'src/backend/MyProject.WebApi/Features/Admin/JobsController.cs',
 				templated: true
 			},
-			{ path: 'src/backend/MyProject.WebApi/Features/Admin/JobsMapper.cs', templated: false },
+			{ path: 'src/backend/MyProject.WebApi/Features/Admin/JobsMapper.cs', templated: true },
 			{
 				path: 'src/backend/MyProject.WebApi/Features/Admin/Dtos/Jobs/JobExecutionResponse.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/MyProject.WebApi/Features/Admin/Dtos/Jobs/RecurringJobDetailResponse.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/MyProject.WebApi/Features/Admin/Dtos/Jobs/RecurringJobResponse.cs',
-				templated: false
+				templated: true
 			},
-			{ path: 'src/backend/MyProject.WebApi/Routing/JobIdRouteConstraint.cs', templated: false },
+			{ path: 'src/backend/MyProject.WebApi/Routing/JobIdRouteConstraint.cs', templated: true },
 
 			// Tests
 			{
