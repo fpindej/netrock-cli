@@ -166,8 +166,10 @@
 			background-color var(--duration-state) var(--ease-enter);
 	}
 
-	.card:hover {
-		background-color: var(--color-surface);
+	@media (hover: hover) {
+		.card:hover {
+			background-color: var(--color-surface);
+		}
 	}
 
 	.card:has(input:focus-visible) {
