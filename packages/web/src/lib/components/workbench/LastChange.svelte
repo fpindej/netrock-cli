@@ -14,6 +14,8 @@
 
 {#if change}
 	<p
+		id="last-change"
+		tabindex="-1"
 		class="text-text-secondary flex flex-wrap items-center gap-x-2 font-mono text-caption tabular-nums"
 	>
 		{#if change.undone}

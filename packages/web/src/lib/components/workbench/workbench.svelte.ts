@@ -293,12 +293,15 @@ class WorkbenchState {
 		announcer.say(() => `${on ? 'API and SvelteKit frontend' : 'API only'}. ${this.countsText()}`);
 	}
 
-	undo(): void {
+	/** Undoes the last change. The Undo button goes away, so focus moves to the change line. */
+	async undo(): Promise<void> {
 		if (!config.canUndo) return;
 		this.#undoing = true;
 		config.undo();
 		this.change = this.change ? { ...this.change, undone: true } : null;
 		announcer.say(() => `Undone. ${this.countsText()}`);
+		await tick();
+		document.getElementById('last-change')?.focus();
 	}
 
 	/** The first field that blocks a download and its message, or null. */
