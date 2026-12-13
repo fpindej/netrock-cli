@@ -198,7 +198,7 @@
 					readonly
 					rows={steps.steps.length}
 					value={allCommands}
-					class="bg-code border-border-control text-code text-text mt-1 block w-full resize-none rounded-control border p-2 font-mono"
+					class="bg-code border-border-control text-snippet text-text mt-1 block w-full resize-none rounded-control border p-2 font-mono"
 				></textarea>
 			</label>
 		{/if}

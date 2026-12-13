@@ -65,8 +65,8 @@
 	--text-label--line-height: 1.4;
 	--text-label--font-weight: 500;
 	--text-label--letter-spacing: 0.08em;
-	--text-code: 0.8125rem; /* mono */
-	--text-code--line-height: 1.6;
+	--text-snippet: 0.8125rem; /* mono code; not text-code, which is the code background color */
+	--text-snippet--line-height: 1.6;
 
 	/* Radii */
 	--radius-control: 6px; /* controls, chips, buttons */

@@ -37,7 +37,7 @@
 	<div class="bg-code border-border-subtle relative rounded-control border">
 		<pre
 			bind:this={pre}
-			class="text-code text-text py-2.5 pr-12 pl-3 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] pointer-coarse:py-3 pointer-coarse:pr-14"><code
+			class="text-snippet text-text py-2.5 pr-12 pl-3 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] pointer-coarse:py-3 pointer-coarse:pr-14"><code
 				>{command}</code
 			></pre>
 		<button

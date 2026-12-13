@@ -27,5 +27,5 @@
 		</p>
 	</figcaption>
 	<pre
-		class="bg-code text-code text-text-secondary mt-4 rounded-control p-3 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{receipt}</pre>
+		class="bg-code text-snippet text-text-secondary mt-4 rounded-control p-3 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">{receipt}</pre>
 </figure>

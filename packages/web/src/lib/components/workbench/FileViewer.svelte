@@ -81,7 +81,7 @@
 			<pre
 				tabindex="0"
 				aria-label="Contents of {fileName}"
-				class="viewer bg-code border-border-subtle text-code text-text rounded-control border py-2 font-mono">{#each visible as line, index (index)}<span
+				class="viewer bg-code border-border-subtle text-snippet text-text rounded-control border py-2 font-mono">{#each visible as line, index (index)}<span
 						class="line"
 						><span class="ln text-text-muted" aria-hidden="true">{index + 1}</span><span
 							class="code">{line || ' '}</span
