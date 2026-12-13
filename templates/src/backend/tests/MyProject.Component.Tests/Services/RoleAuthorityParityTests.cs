@@ -907,11 +907,6 @@ public class RoleAuthorityParityTests : IDisposable
             // @feature avatars
             Substitute.For<IFileStorageService>(), Substitute.For<IImageProcessingService>(),
             // @end
-            // @feature !avatars
-            // @feature file-storage
-            Substitute.For<IFileStorageService>(),
-            // @end
-            // @end
             new RoleAuthorityResolver(_dbContext), new TenantContext(), new PlatformOperatorGuard(_dbContext),
             Substitute.For<ILogger<UserService>>());
 

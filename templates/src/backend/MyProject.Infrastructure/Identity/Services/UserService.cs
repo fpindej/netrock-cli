@@ -13,7 +13,7 @@ using MyProject.Application.Features.Audit;
 using MyProject.Application.Features.Avatar;
 // @end
 using MyProject.Application.Features.Authentication.Dtos;
-// @feature file-storage
+// @feature avatars
 using MyProject.Application.Features.FileStorage;
 using MyProject.Application.Features.FileStorage.Dtos;
 // @end
@@ -39,10 +39,8 @@ internal sealed class UserService(
     // @feature audit
     IAuditService auditService,
     // @end
-    // @feature file-storage
-    IFileStorageService fileStorageService,
-    // @end
     // @feature avatars
+    IFileStorageService fileStorageService,
     IImageProcessingService imageProcessingService,
     // @end
     IRoleAuthorityResolver roleAuthorityResolver,

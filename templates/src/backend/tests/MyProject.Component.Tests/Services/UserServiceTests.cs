@@ -15,7 +15,7 @@ using MyProject.Application.Features.Authentication.Dtos;
 // @feature avatars
 using MyProject.Application.Features.Avatar.Dtos;
 // @end
-// @feature file-storage
+// @feature avatars
 using MyProject.Application.Features.FileStorage;
 using MyProject.Application.Features.FileStorage.Dtos;
 // @end
@@ -40,7 +40,7 @@ public class UserServiceTests : IDisposable
     // @feature audit
     private readonly IAuditService _auditService;
     // @end
-    // @feature file-storage
+    // @feature avatars
     private readonly IFileStorageService _fileStorageService;
     // @end
     // @feature avatars
@@ -60,7 +60,7 @@ public class UserServiceTests : IDisposable
         // @feature audit
         _auditService = Substitute.For<IAuditService>();
         // @end
-        // @feature file-storage
+        // @feature avatars
         _fileStorageService = Substitute.For<IFileStorageService>();
         // @end
         // @feature avatars
@@ -75,22 +75,12 @@ public class UserServiceTests : IDisposable
             _auditService, _fileStorageService, _imageProcessingService,
             // @end
             // @feature !avatars
-            // @feature file-storage
-            _auditService, _fileStorageService,
-            // @end
-            // @feature !file-storage
             _auditService,
-            // @end
             // @end
             // @end
             // @feature !audit
             // @feature avatars
             _fileStorageService, _imageProcessingService,
-            // @end
-            // @feature !avatars
-            // @feature file-storage
-            _fileStorageService,
-            // @end
             // @end
             // @end
             new RoleAuthorityResolver(_dbContext), new TenantContext(),
@@ -363,7 +353,7 @@ public class UserServiceTests : IDisposable
             metadata: Arg.Any<string?>(),
             ct: Arg.Any<CancellationToken>());
         // @end
-        // @feature file-storage
+        // @feature avatars
         await _fileStorageService.DidNotReceive()
             .DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         // @end
