@@ -66,7 +66,9 @@ internal class OrderConfiguration : BaseEntityConfiguration<Order>
 - Use the default `public` schema. Named schemas are only for the existing groups (`auth`, `audit`, `hangfire`).
 - Use `IBaseEntityRepository<T>` (open-generic registration) unless the entity needs a custom repository.
 - Client-facing failures get `Error` entries in `src/backend/MyProject.Shared/ErrorMessages.cs`. The code is `{nested_class}_{field_name}` in snake_case; `ErrorMessagesTests` enforces the format and global uniqueness.
+<!-- @feature auth -->
 - The first real subclass unblocks the skipped `src/backend/tests/MyProject.Component.Tests/Persistence/BaseEntityRepositoryTests.cs` (issue #174).
+<!-- @end -->
 
 ## Migration
 

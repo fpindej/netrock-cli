@@ -36,6 +36,6 @@ Copy an existing policy end to end:
 
 ## Traps
 
-- Add the section to `appsettings.json`, `appsettings.Development.json` and `appsettings.Testing.json`. The Testing file sets every policy to `PermitLimit` 10000. Without it, API tests fall back to the strict ctor defaults and start returning 429.
-- `PermitLimit` must be 1-10000 (`MyProject.Api.Tests/Validation/RateLimitingOptionsValidationTests.cs`).
+- Add the section to `appsettings.json`, `appsettings.Development.json` and `appsettings.Testing.json`. The Testing file sets every policy to `PermitLimit` 10000.<!-- @feature auth --> Without it, API tests fall back to the strict ctor defaults and start returning 429.<!-- @end -->
+- `PermitLimit` must be 1-10000<!-- @feature auth --> (`MyProject.Api.Tests/Validation/RateLimitingOptionsValidationTests.cs`)<!-- @end -->.
 - Update the policy list in the Rate Limiting row of `docs/features.md`.

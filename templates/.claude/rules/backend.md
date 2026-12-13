@@ -60,10 +60,10 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 <!-- @end -->
 - New `.csproj` referenced by WebApi: add its COPY line to the restore layer of `src/backend/MyProject.WebApi/Dockerfile`.
 <!-- @feature claude-skills -->
-- New `[Required]` options section: values in `appsettings.Testing.json` too, or the API test host fails to start. New rate-limit policy: add it there too (every policy is `PermitLimit` 10000), or API tests fall back to the strict defaults. Options classes: /add-env-var (`.claude/skills/add-env-var/SKILL.md`).
+- New `[Required]` options section: values in `appsettings.Testing.json` too<!-- @feature auth -->, or the API test host fails to start<!-- @end -->. New rate-limit policy: add it there too (every policy is `PermitLimit` 10000)<!-- @feature auth -->, or API tests fall back to the strict defaults<!-- @end -->. Options classes: /add-env-var (`.claude/skills/add-env-var/SKILL.md`).
 <!-- @end -->
 <!-- @feature !claude-skills -->
-- New `[Required]` options section: values in `appsettings.Testing.json` too, or the API test host fails to start. New rate-limit policy: add it there too (every policy is `PermitLimit` 10000), or API tests fall back to the strict defaults.
+- New `[Required]` options section: values in `appsettings.Testing.json` too<!-- @feature auth -->, or the API test host fails to start<!-- @end -->. New rate-limit policy: add it there too (every policy is `PermitLimit` 10000)<!-- @feature auth -->, or API tests fall back to the strict defaults<!-- @end -->.
 <!-- @end -->
 
 ## Controllers and OpenAPI

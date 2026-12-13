@@ -27,7 +27,12 @@ Follow the layer chain of an existing feature:
 | WebApi request + validator | `src/backend/MyProject.WebApi/Features/{Feature}/Dtos/{Operation}/{Operation}Request.cs`, `{Operation}RequestValidator.cs` |
 | Mapper | `src/backend/MyProject.WebApi/Features/{Feature}/{Feature}Mapper.cs` |
 | Action | `src/backend/MyProject.WebApi/Features/{Feature}/{Feature}Controller.cs` |
+<!-- @feature auth -->
 | Tests | `src/backend/tests/MyProject.Api.Tests/Controllers/{Controller}Tests.cs`, `src/backend/tests/MyProject.Component.Tests/Services/{Service}Tests.cs`; validator tests go in `src/backend/tests/MyProject.Api.Tests/Validators/` |
+<!-- @end -->
+<!-- @feature !auth -->
+| Tests | Pure logic in `src/backend/tests/MyProject.Unit.Tests/`; no component or API test project ships yet |
+<!-- @end -->
 
 Return a typed response: `Ok(response)` or `Created(string.Empty, response)`.
 <!-- @end -->
@@ -58,7 +63,9 @@ Return a typed response: `Ok(response)` or `Created(string.Empty, response)`.
 <!-- @feature !jobs -->
 - A string path parameter that needs format validation gets an `IRouteConstraint` in `src/backend/MyProject.WebApi/Routing/` (create the folder if it does not exist yet), registered with `options.ConstraintMap.Add(...)` in the `AddRouting` call of `Program.cs`.
 <!-- @end -->
+<!-- @feature auth -->
 - A new service interface used by a controller gets a Substitute property on `src/backend/tests/MyProject.Api.Tests/Fixtures/CustomWebApplicationFactory.cs`, is swapped in its service registration, and is cleared in `ResetMocks()`.
+<!-- @end -->
 <!-- @feature auth -->
 - A new 200/201 response DTO gets a frozen record in `src/backend/tests/MyProject.Api.Tests/Contracts/ResponseContracts.cs`.
 <!-- @end -->

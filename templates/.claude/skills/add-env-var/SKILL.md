@@ -31,9 +31,19 @@ Copy `src/backend/MyProject.WebApi/Options/HostingOptions.cs` and its registrati
 <!-- @end -->
 
 - Location: `Infrastructure/Features/{Feature}/Options/` (top-level exceptions: `Infrastructure/Caching/Options`, `Infrastructure/Persistence/Options`), or `WebApi/Options/` for WebApi-only config.
+<!-- @feature auth -->
 - API tests run in the Testing environment (`CustomWebApplicationFactory` calls `UseEnvironment("Testing")`). A section with `[Required]` values and `ValidateOnStart` needs values in `appsettings.Testing.json` too, or the test host fails to start.
+<!-- @end -->
+<!-- @feature !auth -->
+- A section with `[Required]` values and `ValidateOnStart` needs values in `appsettings.Testing.json` too, or a host started in the Testing environment fails to start.
+<!-- @end -->
 - `appsettings.Development.json` and `appsettings.Testing.json` are not published (`StripDevConfig` in `MyProject.WebApi.csproj`; `/p:StripDevConfig=false` keeps them). Production values come from `appsettings.json` and env vars only.
+<!-- @feature auth -->
 - Each options class has a validation test: `src/backend/tests/MyProject.Component.Tests/Validation/{Name}OptionsValidationTests.cs`, or `MyProject.Api.Tests/Validation/` for WebApi options.
+<!-- @end -->
+<!-- @feature !auth -->
+- Give each options class a validation test (`{Name}OptionsValidationTests`) once the project has a component or API test project.
+<!-- @end -->
 <!-- @feature frontend -->
 
 ## Frontend value
