@@ -168,8 +168,45 @@ function collectFiles(
 		}
 	}
 
-	return {
-		textFiles: [...textMap.entries()].map(([path, templated]) => ({ path, templated })),
-		binaryPaths: [...binarySet]
+	// A file inside a .NET project folder ships only together with that project's .csproj
+	const projectDirs = getProjectDirs(manifests);
+	const included = new Set<string>([...textMap.keys(), ...binarySet]);
+	const shipsWithProject = (path: string): boolean => {
+		const dir = owningProjectDir(path, projectDirs);
+		return (
+			dir === undefined ||
+			[...included].some(
+				(p) => p.startsWith(dir) && p.endsWith('.csproj') && !p.slice(dir.length).includes('/')
+			)
+		);
 	};
+
+	return {
+		textFiles: [...textMap.entries()]
+			.filter(([path]) => shipsWithProject(path))
+			.map(([path, templated]) => ({ path, templated })),
+		binaryPaths: [...binarySet].filter(shipsWithProject)
+	};
+}
+
+/** Folders (with trailing slash) that hold a `.csproj` in any manifest. */
+function getProjectDirs(manifests: ReturnType<typeof getManifests>): string[] {
+	const dirs = new Set<string>();
+	for (const manifest of manifests.values()) {
+		for (const entry of manifest.files) {
+			if (entry.path.endsWith('.csproj')) {
+				dirs.add(entry.path.slice(0, entry.path.lastIndexOf('/') + 1));
+			}
+		}
+	}
+	return [...dirs];
+}
+
+/** The deepest project folder that contains the path, if any. */
+function owningProjectDir(path: string, projectDirs: string[]): string | undefined {
+	let best: string | undefined;
+	for (const dir of projectDirs) {
+		if (path.startsWith(dir) && (best === undefined || dir.length > best.length)) best = dir;
+	}
+	return best;
 }
