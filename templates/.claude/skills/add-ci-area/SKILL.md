@@ -21,12 +21,7 @@ Copy the `backend-build` job in `.github/workflows/ci.yml`, with its `backend` e
 <!-- @end -->
 <!-- @end -->
 <!-- @feature !audit -->
-<!-- @feature admin -->
-- The filter must also match files outside the area that its tests read. Precedent: the `frontend` filter includes `AppPermissions.cs` because `routes.test.ts` parses it.
-<!-- @end -->
-<!-- @feature !admin -->
 - The filter must also match files outside the area that its tests read.
-<!-- @end -->
 <!-- @end -->
 <!-- @end -->
 <!-- @feature !frontend -->
