@@ -17,10 +17,19 @@ const MARKER_PATTERNS: { start: RegExp; end: RegExp }[] = [
 ];
 
 /**
+ * Inline HTML-comment span inside a single line: `<!-- @feature <id> -->text<!-- @end -->`.
+ * Spans do not nest; the text is kept (markers stripped) when the tag is enabled.
+ * Lets a long Markdown table row gate one clause without duplicating the row.
+ */
+const INLINE_SPAN = /<!--\s*@feature\s+(\S+?)\s*-->([\s\S]*?)<!--\s*@end\s*-->/g;
+
+/**
  * Processes template content by evaluating `@feature` conditional markers.
  *
  * Lines between `@feature <id>` and `@end` markers are included only if the
  * tag is in the enabled set. The marker lines themselves are always removed.
+ * Inline `<!-- @feature <id> -->...<!-- @end -->` spans within a kept line are
+ * resolved the same way.
  *
  * Tags can be plain feature IDs (`auth`, `oauth`) or colon-qualified option
  * selectors (`oauth:google`). Both use the same `@feature` / `@end` syntax.
@@ -37,12 +46,7 @@ export function processTemplate(content: string, enabledTags: Set<string>): stri
 	for (const line of lines) {
 		const startMatch = matchStart(line);
 		if (startMatch) {
-			const negated = startMatch.startsWith('!');
-			const tag = negated ? startMatch.slice(1) : startMatch;
-			const isEnabled = enabledTags.has(tag);
-			const shouldInclude = negated ? !isEnabled : isEnabled;
-
-			if (skipDepth > 0 || !shouldInclude) {
+			if (skipDepth > 0 || !isTagIncluded(startMatch, enabledTags)) {
 				skipDepth++;
 			}
 			// Always strip the marker line
@@ -59,11 +63,23 @@ export function processTemplate(content: string, enabledTags: Set<string>): stri
 		}
 
 		if (skipDepth === 0) {
-			output.push(line);
+			output.push(line.includes('@feature') ? processInlineSpans(line, enabledTags) : line);
 		}
 	}
 
 	return output.join('\n');
+}
+
+function isTagIncluded(rawTag: string, enabledTags: Set<string>): boolean {
+	const negated = rawTag.startsWith('!');
+	const isEnabled = enabledTags.has(negated ? rawTag.slice(1) : rawTag);
+	return negated ? !isEnabled : isEnabled;
+}
+
+function processInlineSpans(line: string, enabledTags: Set<string>): string {
+	return line.replace(INLINE_SPAN, (_match, tag: string, text: string) =>
+		isTagIncluded(tag, enabledTags) ? text : ''
+	);
 }
 
 function matchStart(line: string): string | null {
