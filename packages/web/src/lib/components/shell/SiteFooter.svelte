@@ -6,6 +6,7 @@
 			title: 'Product',
 			links: [
 				{ href: '/#configure', label: 'Generator' },
+				{ href: '/#run', label: 'Run it' },
 				{ href: '/changelog', label: 'Changelog' },
 				{ href: '/faq', label: 'FAQ' },
 				{ href: '/why', label: 'Why netrock' }

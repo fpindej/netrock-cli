@@ -13,6 +13,7 @@
 
 	const links = [
 		{ href: '/#configure', label: 'Generator' },
+		{ href: '/#run', label: 'Run it' },
 		{ href: '/faq', label: 'FAQ' },
 		{ href: '/changelog', label: 'Changelog' }
 	];
