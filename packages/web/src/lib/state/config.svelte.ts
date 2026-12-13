@@ -151,6 +151,18 @@ export class GeneratorConfigState {
 		};
 	});
 
+	/**
+	 * About how many files turning `id` on adds to the current selection,
+	 * dependencies included. 0 when it is already on.
+	 */
+	addedFiles(id: FeatureId): number {
+		if (this.resolvedBackend.has(id)) return 0;
+		const next = resolveBackend([...this.resolvedBackend, id]);
+		const estimate = (set: ReadonlySet<FeatureId>) =>
+			estimateFiles(set, this.frontend, stats, OWN_DELTAS);
+		return Math.max(0, estimate(next) - estimate(this.resolvedBackend));
+	}
+
 	/** Plain data for the worker's `list` message. */
 	plain: PlainConfig = $derived(toPlainConfig(this.config));
 

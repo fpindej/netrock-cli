@@ -16,7 +16,7 @@
 		autoReason?: string;
 		/** Names of non-core dependencies. */
 		requires: string[];
-		/** Build-time file delta against Standard. */
+		/** About how many files turning the feature on adds, dependencies included. */
 		delta: number;
 		netrockVersion: string;
 		/** Called after the native checkbox changed; return the state the box must show. */
@@ -67,12 +67,13 @@
 			{/if}
 		</span>
 		<span class="min-w-0 flex-1">
-			<span class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-				<span class="text-text text-[0.9375rem] font-semibold">{feature.name}</span>
+			<span class="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+				<span class="text-text min-w-0 text-[0.9375rem] font-semibold">{feature.name}</span>
 				{#if status === 'on' || status === 'auto'}
-					<span class="badge-on text-accent-text font-mono text-xs">On</span>
+					<span class="badge-on text-accent-text shrink-0 font-mono text-xs sm:mt-0.5">On</span>
 				{:else if status === 'off' && delta > 0}
-					<span class="text-text-muted font-mono text-xs whitespace-nowrap tabular-nums"
+					<span
+						class="text-text-muted shrink-0 font-mono text-xs whitespace-nowrap tabular-nums sm:mt-0.5"
 						>about +{delta} files</span
 					>
 				{/if}

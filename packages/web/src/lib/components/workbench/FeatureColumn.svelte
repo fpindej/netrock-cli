@@ -30,7 +30,6 @@
 	}));
 
 	let confirming = $state<{ id: FeatureId; removals: FeatureId[] } | null>(null);
-	let variant = $derived(config.frontend ? ('frontend' as const) : ('api' as const));
 
 	function name(id: FeatureId): string {
 		return getFeature(id)?.name ?? id;
@@ -93,7 +92,7 @@
 					status={state}
 					autoReason={reasons[0]}
 					requires={requiresOf(feature)}
-					delta={stats.featureDelta[feature.id][variant]}
+					delta={config.addedFiles(feature.id)}
 					netrockVersion={stats.netrockVersion}
 					ontoggle={() => toggle(feature.id)}
 				>
