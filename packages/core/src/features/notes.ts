@@ -40,7 +40,7 @@ export function computeNotes(features: Set<FeatureId>): FeatureNote[] {
 		notes.push({
 			id: 'no-jobs',
 			title: 'No background jobs.',
-			text: 'Expired token cleanup runs inline and emails are sent without retries.',
+			text: 'Expired tokens are never cleaned up and emails are sent once, without retries.',
 			action: { label: 'Add Background jobs', addFeature: 'jobs' }
 		});
 	}
