@@ -140,7 +140,7 @@
 	</div>
 	<figcaption id="architecture-caption" class="mt-6">
 		<ol
-			class="text-small text-text-secondary flex list-decimal flex-col gap-2 pl-5 marker:font-mono marker:text-text-muted"
+			class="text-small text-text-secondary flex list-decimal flex-col gap-2 pl-7 marker:font-mono marker:text-text-muted"
 		>
 			<li>
 				Browsers talk only to SvelteKit. Its /api/* route proxies calls to the API and forwards the
