@@ -120,7 +120,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Audit trail',
 		description: 'Audit event logging for security-sensitive actions',
 		details:
-			'Adds an append-only audit log that records security-sensitive actions: logins, password changes, admin operations, role changes, account modifications, and more. Each event captures who performed the action, what was affected (typed targets), the authority scope, and optional JSONB metadata. Viewable per-user in the admin panel.',
+			'Adds an append-only audit log and an audit service. With Authentication it records security-sensitive actions (logins, password changes, account modifications, and more) and users see their own activity; with the Admin panel it also records admin operations and role changes, viewable per user. Each event captures who performed the action, what was affected (typed targets), the authority scope, and optional JSONB metadata. Without Authentication the table and service are ready for your own events.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
