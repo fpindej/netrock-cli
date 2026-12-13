@@ -20,7 +20,7 @@
 		<ul class="mt-8 flex max-w-[860px] flex-col gap-3">
 			{#each faqTeaser as item (item.id)}
 				<li data-reveal class="min-w-0">
-					<FaqItem {item} />
+					<FaqItem {item} page="/faq" />
 				</li>
 			{/each}
 		</ul>

@@ -4,7 +4,14 @@
 	import { faqGroups, faqJsonLd } from '#lib/components/content/faq.ts';
 	import Seo from '#lib/seo/Seo.svelte';
 	import { pageMeta } from '#lib/seo/site.ts';
+
+	// The page ships no app JS; this opens the question a link points at
+	const openTarget = `<script>(function(){function o(){var e=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));if(e&&e.tagName==='DETAILS'){e.open=true;e.scrollIntoView()}}addEventListener('DOMContentLoaded',o);addEventListener('hashchange',o)})()</${'script'}>`;
 </script>
+
+<svelte:head>
+	{@html openTarget}
+</svelte:head>
 
 <Seo {...pageMeta.faq} jsonLd={faqJsonLd()} />
 
