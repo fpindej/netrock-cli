@@ -82,6 +82,13 @@
 		workbench.filesOpen = true;
 	}
 
+	/** The reset button goes away once a preset matches, so focus moves to its radio. */
+	async function resetPreset() {
+		workbench.applyPreset(config.lastPresetId);
+		await tick();
+		document.querySelector<HTMLInputElement>('input[name="preset"]:checked')?.focus();
+	}
+
 	async function backToSummary() {
 		workbench.view = 'summary';
 		await tick();
@@ -154,7 +161,7 @@
 			value={config.presetId}
 			lastPreset={PRESET_LABELS[config.lastPresetId]}
 			onselect={(id) => workbench.applyPreset(id)}
-			onreset={() => workbench.applyPreset(config.lastPresetId)}
+			onreset={resetPreset}
 		/>
 
 		<div class="flex min-w-0 flex-col gap-2">
