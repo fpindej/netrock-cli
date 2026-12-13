@@ -61,10 +61,8 @@
 		onclick();
 	}}
 >
-	{#if busy}
-		<span class="spinner size-4 shrink-0 rounded-full border-2 border-current" aria-hidden="true"
-		></span>
-	{:else if state === 'done'}
+	<!-- No spinner: the label carries the busy state and the site has no looping animation -->
+	{#if state === 'done'}
 		<Icon name="check" />
 	{:else}
 		<Icon name="download" />
@@ -81,26 +79,9 @@
 		cursor: progress;
 	}
 
-	.spinner {
-		border-right-color: transparent;
-		animation: spin 0.8s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.download:active {
 			transform: none;
-		}
-
-		.spinner {
-			animation: none;
-			border-right-color: currentColor;
-			opacity: 0.6;
 		}
 	}
 
