@@ -19,7 +19,12 @@ The conventions are `CLAUDE.md` and `.claude/rules/backend.md`. If you review a 
 1. Correctness - logic errors, races, unhandled failure paths, broken invariants, EF Core queries that only work on the InMemory test provider.
 2. Contract safety - the API is public. Flag every breaking change to routes, DTOs, nullability, status codes and error `code` values explicitly, and check it is documented and all consumers are updated.
 3. Conventions - cite the rule (file and section) when failing something, so the fix is unambiguous.
+<!-- @feature auth -->
 4. Tests - new behavior has component, API integration or validator tests as applicable.
+<!-- @end -->
+<!-- @feature !auth -->
+4. Tests - new behavior has unit tests as applicable (no component or API integration test project ships yet).
+<!-- @end -->
 
 ## Output
 

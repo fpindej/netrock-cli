@@ -107,7 +107,12 @@ Backend layers: WebApi -> Application <- Infrastructure -> Domain + Shared
 <!-- @end -->
 <!-- @end -->
 - Subagents never commit. The main session commits each logical unit as soon as it is green, without asking.
+<!-- @feature auth -->
 - Features ship with tests (component, API integration, validator as applicable).
+<!-- @end -->
+<!-- @feature !auth -->
+- Features ship with tests (unit tests as applicable; no component or API integration test project ships yet).
+<!-- @end -->
 <!-- @feature frontend -->
 <!-- @feature claude-skills+auth -->
 - Backend API change (endpoint, DTO, response shape): regenerate `src/frontend/src/lib/api/v1.d.ts` with `/gen-types` (`.claude/skills/gen-types/SKILL.md`).
