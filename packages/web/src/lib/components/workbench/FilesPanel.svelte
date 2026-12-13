@@ -28,6 +28,7 @@
 	let filterTimer: ReturnType<typeof setTimeout> | undefined;
 	let readToken = 0;
 	let treeEl = $state<HTMLDivElement>();
+	let viewerEl = $state<HTMLDivElement>();
 
 	let result = $derived(engine.result);
 	let folderCount = $derived(result ? buildTree(result.paths).folderCount : 0);
@@ -66,6 +67,8 @@
 			viewing = true;
 			await tick();
 			document.getElementById(headingId)?.focus();
+		} else {
+			revealViewer();
 		}
 		try {
 			const file = await engine.readFile(path);
@@ -77,6 +80,12 @@
 		} finally {
 			if (token === readToken) loading = false;
 		}
+	}
+
+	/** Before the panel sticks, the tab's viewer can start below the fold; bring it into view. */
+	function revealViewer() {
+		const top = viewerEl?.getBoundingClientRect().top ?? 0;
+		if (top > innerHeight - 160) viewerEl?.scrollIntoView({ block: 'nearest' });
 	}
 
 	async function back() {
@@ -151,7 +160,7 @@
 			</div>
 		{/if}
 		{#if variant === 'tab' || viewing}
-			<div class="viewer-wrap min-h-0 min-w-0 overflow-auto">
+			<div bind:this={viewerEl} class="viewer-wrap min-h-0 min-w-0 overflow-auto">
 				{#if variant === 'dialog'}
 					<button type="button" class="{SECONDARY} mb-3" onclick={back}>
 						<Icon name="chevron-right" class="rotate-180" />

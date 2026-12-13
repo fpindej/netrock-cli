@@ -31,7 +31,7 @@ test.describe('desktop', () => {
 		await hydrated(page);
 		await page.getByRole('tab', { name: /^Files/ }).click();
 		await page.getByRole('button', { name: 'README.md', exact: true }).click();
-		await expect(page.getByLabel('Contents of README.md')).toBeVisible();
+		await expect(page.getByLabel('Contents of README.md')).toBeInViewport();
 		await scanAndCapture(page, 'files-tab');
 	});
 
