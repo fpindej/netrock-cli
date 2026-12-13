@@ -14,7 +14,7 @@
 - Run the [verify commands](#verify-before-a-pr) before you open a PR.
 - Deploying? See [Before You Ship](before-you-ship.md).
 
-The daily development loop: initialize once, then change, rebuild, regenerate and check.
+The daily development loop: initialize once, then change, rebuild<!-- @feature frontend -->, regenerate<!-- @end --> and check.
 
 ```mermaid
 flowchart TB

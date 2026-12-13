@@ -33,7 +33,7 @@ Implement the task you are given in the tree you are pointed at.
 - Multi-file procedures live in `.claude/skills/<name>/SKILL.md` (new-entity, new-endpoint, add-env-var, ...). Use the matching one, through the Skill tool or by reading the file.
 <!-- @end -->
 <!-- @end -->
-- The working model in `CLAUDE.md` (FILEMAP consumers, tests with every feature, type regeneration) applies to you.
+- The working model in `CLAUDE.md` (FILEMAP consumers, tests with every feature<!-- @feature frontend -->, type regeneration<!-- @end -->) applies to you.
 
 ## Verification
 
