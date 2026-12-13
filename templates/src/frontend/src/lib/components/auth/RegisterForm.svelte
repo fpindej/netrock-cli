@@ -27,21 +27,13 @@
 	import { registerSchema } from '$lib/schemas/auth';
 	import { superForm, defaults, setError } from 'sveltekit-superforms';
 	import { zod } from 'sveltekit-superforms/adapters/zod4';
-
 	// @feature captcha
+
 	interface Props {
 		turnstileSiteKey: string;
 	}
-	// @end
-	// @feature !captcha
-	interface Props {}
-	// @end
 
-	// @feature captcha
 	let { turnstileSiteKey }: Props = $props();
-	// @end
-	// @feature !captcha
-	let {}: Props = $props();
 	// @end
 
 	const shake = createShake();

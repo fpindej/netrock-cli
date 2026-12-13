@@ -11,6 +11,7 @@
 	import { UserPen, Settings, ArrowUpRight } from '@lucide/svelte';
 	// @end
 	import * as m from '$lib/paraglide/messages';
+	// @feature admin
 	import type { User } from '$lib/types';
 
 	interface Props {
@@ -18,7 +19,6 @@
 	}
 
 	let { user }: Props = $props();
-	// @feature admin
 
 	// The admin and platform cards each describe a whole sidebar section, so each links to the
 	// first page there the user may open and is hidden when they may open none.

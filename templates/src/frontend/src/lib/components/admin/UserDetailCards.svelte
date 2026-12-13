@@ -23,6 +23,7 @@
 </script>
 
 <div class="grid gap-6 lg:grid-cols-2">
+	<!-- @feature 2fa -->
 	<AccountInfoCard
 		{user}
 		canManage={assignment?.canManage ?? false}
@@ -30,6 +31,10 @@
 		{piiMasked}
 		{cooldown}
 	/>
+	<!-- @end -->
+	<!-- @feature !2fa -->
+	<AccountInfoCard {user} canManage={assignment?.canManage ?? false} {piiMasked} {cooldown} />
+	<!-- @end -->
 	<UserManagementCard {user} {assignment} {cooldown} />
 </div>
 <!-- @end -->

@@ -22,10 +22,10 @@
 	});
 </script>
 
-<!-- @feature auth -->
+<!-- @feature admin -->
 <CommandPalette user={data.user} />
 <!-- @end -->
-<!-- @feature !auth -->
+<!-- @feature !admin -->
 <CommandPalette />
 <!-- @end -->
 

@@ -8,7 +8,12 @@
 	// @feature !admin
 	import { routes } from '$lib/config';
 	// @end
+	// @feature auth
 	import { shortcutsState, ShortcutAction, getShortcutSymbol } from '$lib/state/shortcuts.svelte';
+	// @end
+	// @feature !auth
+	import { shortcutsState } from '$lib/state/shortcuts.svelte';
+	// @end
 	import { toggleTheme } from '$lib/state/theme.svelte';
 	// @feature auth
 	import { logout } from '$lib/auth';
@@ -26,11 +31,6 @@
 	import type { LucideIcon } from '@lucide/svelte';
 	// @feature admin
 	import type { RoleScope, User as UserType } from '$lib/types';
-	// @end
-	// @feature auth
-	// @feature !admin
-	import type { User as UserType } from '$lib/types';
-	// @end
 
 	interface Props {
 		user: UserType | null | undefined;

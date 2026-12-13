@@ -9,6 +9,7 @@
 	import { Sparkles, UserPen, Shield } from '@lucide/svelte';
 	// @end
 	import * as m from '$lib/paraglide/messages';
+	// @feature admin
 	import type { User } from '$lib/types';
 
 	interface Props {
@@ -16,7 +17,6 @@
 	}
 
 	let { user }: Props = $props();
-	// @feature admin
 
 	// The admin tip describes the Administration section, so it shows only to users who may open it.
 	let hasAdministration = $derived(

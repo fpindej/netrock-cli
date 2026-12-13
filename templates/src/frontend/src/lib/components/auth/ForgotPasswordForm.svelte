@@ -18,21 +18,13 @@
 	import { AuthShell } from '$lib/components/auth';
 	// @end
 	import { toast } from '$lib/components/ui/sonner';
-
 	// @feature captcha
+
 	interface Props {
 		turnstileSiteKey: string;
 	}
-	// @end
-	// @feature !captcha
-	interface Props {}
-	// @end
 
-	// @feature captcha
 	let { turnstileSiteKey }: Props = $props();
-	// @end
-	// @feature !captcha
-	let {}: Props = $props();
 	// @end
 
 	let email = $state('');

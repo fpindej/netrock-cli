@@ -2,8 +2,10 @@
 <script lang="ts">
 	import { ForgotPasswordForm } from '$lib/components/auth';
 	import * as m from '$lib/paraglide/messages';
+	// @feature captcha
 
 	let { data } = $props();
+	// @end
 </script>
 
 <svelte:head>
@@ -11,5 +13,10 @@
 	<meta name="description" content={m.meta_forgotPassword_description()} />
 </svelte:head>
 
+<!-- @feature captcha -->
 <ForgotPasswordForm turnstileSiteKey={data.turnstileSiteKey} />
+<!-- @end -->
+<!-- @feature !captcha -->
+<ForgotPasswordForm />
+<!-- @end -->
 <!-- @end -->

@@ -1,9 +1,31 @@
+// @feature auth
 import type { components } from '$lib/api/v1';
 
 /**
  * Shared type aliases for commonly used API types.
  * Centralizes type definitions to avoid repetition across components.
  */
+// @end
+// @feature !auth
+// @feature audit
+import type { components } from '$lib/api/v1';
+
+/**
+ * Shared type aliases for commonly used API types.
+ * Centralizes type definitions to avoid repetition across components.
+ */
+// @end
+// @feature !audit
+// @feature jobs
+import type { components } from '$lib/api/v1';
+
+/**
+ * Shared type aliases for commonly used API types.
+ * Centralizes type definitions to avoid repetition across components.
+ */
+// @end
+// @end
+// @end
 // @feature auth
 export type User = components['schemas']['UserResponse'];
 // @end

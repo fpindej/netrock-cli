@@ -37,7 +37,9 @@
 	interface Props {
 		user: AdminUser;
 		canManage: boolean;
+		// @feature 2fa
 		canManageTwoFactor: boolean;
+		// @end
 		piiMasked: boolean;
 		cooldown: Cooldown;
 	}

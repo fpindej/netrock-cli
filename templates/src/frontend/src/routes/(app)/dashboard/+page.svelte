@@ -39,14 +39,24 @@
 
 	<div class="space-y-8">
 		<!-- Explainers - remove these when customizing your dashboard -->
-		<!-- @feature auth -->
+		<!-- @feature admin -->
 		<WelcomeGuide {user} />
+		<!-- @end -->
+		<!-- @feature auth -->
+		<!-- @feature !admin -->
+		<WelcomeGuide />
+		<!-- @end -->
 		<!-- @end -->
 		<DeveloperGuide />
 		<!-- @feature auth -->
 
 		<!-- Dashboard widgets -->
+		<!-- @feature admin -->
 		<QuickActions {user} />
+		<!-- @end -->
+		<!-- @feature !admin -->
+		<QuickActions />
+		<!-- @end -->
 		<AccountStatus {user} />
 		<!-- @end -->
 	</div>
