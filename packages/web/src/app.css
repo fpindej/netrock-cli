@@ -126,6 +126,15 @@
 		-moz-osx-font-smoothing: grayscale;
 	}
 
+	/* Commands, URLs and paths read literally: no "://" or "--" ligatures */
+	code,
+	pre,
+	kbd,
+	samp,
+	.font-mono {
+		font-variant-ligatures: none;
+	}
+
 	::selection {
 		background-color: rgb(255 107 53 / 0.35);
 	}

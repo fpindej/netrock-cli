@@ -100,6 +100,18 @@ test.describe('phone', () => {
 		await scanAndCapture(page, 'files-dialog');
 	});
 
+	test('commands and the receipt use the 13px code size without ligatures', async ({ page }) => {
+		await page.goto('/');
+		const styles = await page.locator('#run pre').evaluateAll((elements) =>
+			elements.map((element) => {
+				const style = getComputedStyle(element);
+				return `${style.fontSize} ${style.fontVariantLigatures}`;
+			})
+		);
+		expect(styles.length).toBeGreaterThan(3);
+		expect(new Set(styles)).toEqual(new Set(['13px none']));
+	});
+
 	test('bottom bar', async ({ page }) => {
 		await page.goto('/');
 		await hydrated(page);
