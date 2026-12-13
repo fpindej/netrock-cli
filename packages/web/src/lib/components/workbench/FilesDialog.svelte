@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { announcer } from '#lib/announce.svelte.ts';
 	import Icon from '../shell/Icon.svelte';
+	import LiveAnnouncer from '../shell/LiveAnnouncer.svelte';
 	import FilesPanel from './FilesPanel.svelte';
 
 	interface Props {
@@ -18,6 +20,7 @@
 		if (open && !el.open) {
 			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			el.showModal();
+			announcer.scope = 'dialog';
 		} else if (!open && el.open) {
 			el.close();
 		}
@@ -29,10 +32,13 @@
 	aria-labelledby="files-dialog-title"
 	class="files-dialog bg-bg text-text m-0 h-dvh max-h-dvh w-full max-w-full p-0"
 	onclose={() => {
+		announcer.scope = 'page';
 		onclose();
 		opener?.focus();
 	}}
 >
+	<!-- The page's live region is inert while the dialog is modal -->
+	<LiveAnnouncer scope="dialog" />
 	{#if open}
 		<div class="flex h-full flex-col">
 			<div class="border-border-subtle flex shrink-0 items-center gap-3 border-b px-4 py-1">

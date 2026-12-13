@@ -7,11 +7,16 @@ const CLEAR_MS = 5000;
 export type Announcement = string | (() => string);
 
 /**
- * The single polite live region's content. SSR-safe: timers start only when
+ * The polite live region's content. SSR-safe: timers start only when
  * `say` is called, which happens in event handlers.
  */
 class Announcer {
 	text = $state('');
+	/**
+	 * Which region speaks. A modal dialog makes the rest of the page inert, so
+	 * while one is open its own region takes over from the layout's.
+	 */
+	scope = $state<'page' | 'dialog'>('page');
 
 	#last = '';
 	#timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,5 +39,5 @@ class Announcer {
 	}
 }
 
-/** The one announcer, rendered by `LiveAnnouncer` in the layout. */
+/** The one announcer, rendered by `LiveAnnouncer` in the layout and in the Files dialog. */
 export const announcer = new Announcer();
