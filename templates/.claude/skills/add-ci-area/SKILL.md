@@ -13,18 +13,18 @@ Copy the `backend-build` job in `.github/workflows/ci.yml`, with its `backend` e
 - Add a paths-filter entry and a matching output on `changes`, then a job with `needs: changes` and `if: needs.changes.outputs.<area> == 'true'`.
 <!-- @feature frontend -->
 <!-- @feature audit -->
-<!-- @feature auth -->
+<!-- @feature admin -->
 - The filter must also match files outside the area that its tests read. Precedent: the `frontend` filter includes `AuditActions.cs` and `AppPermissions.cs` because `audit.test.ts` and `routes.test.ts` parse them.
 <!-- @end -->
-<!-- @feature !auth -->
+<!-- @feature !admin -->
 - The filter must also match files outside the area that its tests read. Precedent: the `frontend` filter includes `AuditActions.cs` because `audit.test.ts` parses it.
 <!-- @end -->
 <!-- @end -->
 <!-- @feature !audit -->
-<!-- @feature auth -->
+<!-- @feature admin -->
 - The filter must also match files outside the area that its tests read. Precedent: the `frontend` filter includes `AppPermissions.cs` because `routes.test.ts` parses it.
 <!-- @end -->
-<!-- @feature !auth -->
+<!-- @feature !admin -->
 - The filter must also match files outside the area that its tests read.
 <!-- @end -->
 <!-- @end -->

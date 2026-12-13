@@ -60,7 +60,7 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature.
 - Counts need plural variants (`declarations`/`selectors`/`match`; en `one`/`other`, cs `one`/`few`/`many`/`other`); copy `admin_roles_userCountLabel` (`plurals.test.ts` guards). Format dates and numbers with `getLocale()` from `$lib/paraglide/runtime`, never a bare `toLocaleString()`.
 <!-- @end -->
 <!-- @feature !admin -->
-- Counts need plural variants (`declarations`/`selectors`/`match`; en `one`/`other`, cs `one`/`few`/`many`/`other`) (`plurals.test.ts` guards). Format dates and numbers with `getLocale()` from `$lib/paraglide/runtime`, never a bare `toLocaleString()`.
+- Counts need plural variants (`declarations`/`selectors`/`match`; en `one`/`other`, cs `one`/`few`/`many`/`other`). Format dates and numbers with `getLocale()` from `$lib/paraglide/runtime`, never a bare `toLocaleString()`.
 <!-- @end -->
 - Locales live in `project.inlang/settings.json`; its plugins load from `./node_modules/` (pinned devDependencies), never a CDN URL (`src/inlang-settings.test.ts`).
 - `pnpm run check` compiles Paraglide first and must report 0 errors.
@@ -87,6 +87,6 @@ Mobile-first: base styles at 320px, then `sm:`/`md:`/`lg:`/`xl:`. Verify at 320,
 ## Tests
 
 - Vitest, co-located `foo.test.ts`, explicit `import { describe, it, expect, vi } from 'vitest'`. Environment is `node` with `restoreMocks: true`; `src/test-setup.ts` mocks `$app/navigation`, `$app/paths`, `$app/environment` and `$app/state` globally; mock `$env/*` per test.
-- No DOM environment is installed. Component tests render with `render()` from `svelte/server` and assert on the HTML (copy `lib/components/ui/sidebar/sidebar.test.ts`). Load functions are tested directly (`page.server.test.ts` / `layout.server.test.ts` next to the route).
+- No DOM environment is installed. Component tests render with `render()` from `svelte/server` and assert on the HTML (copy `lib/components/ui/sidebar/sidebar.test.ts`).<!-- @feature auth --> Load functions are tested directly (`page.server.test.ts` / `layout.server.test.ts` next to the route).<!-- @end --><!-- @feature !auth --> Test load functions directly in a `*.server.test.ts` next to the route.<!-- @end -->
 - No conditional tests, no `any` in tests, no new test frameworks or packages without asking.
 <!-- @end -->
