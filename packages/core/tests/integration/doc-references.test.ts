@@ -212,6 +212,11 @@ function missingReferences(file: { path: string; content: string }, full: Index,
 	for (const [i, line] of file.content.split('\n').entries()) {
 		const n = i + 1;
 		checkNames(n, line);
+		// A skill or agent description is prose that triggers the skill, so its bare names count
+		if (/^description:/.test(line)) {
+			for (const ref of pathTokens(line)) checkPath(n, ref);
+			for (const word of line.match(/(?<![\w.-])[A-Za-z_]\w*(?![\w-])/g) ?? []) checkWord(n, word);
+		}
 		if (isJs) {
 			for (const ref of pathTokens(line)) checkPath(n, ref);
 			continue;
@@ -237,6 +242,60 @@ function missingReferences(file: { path: string; content: string }, full: Index,
 		}
 	}
 	return [...missing];
+}
+
+/**
+ * Markdown that gating can break: a heading or table glued to the line before it,
+ * a double blank line, a heading with nothing under it, a list intro with no list,
+ * a table row with a different column count, or a "Top N" heading over another count.
+ */
+function malformed(content: string): string[] {
+	const problems: string[] = [];
+	const lines = content.split('\n');
+	const isHeading = (l: string) => /^#{1,6}\s/.test(l);
+	const level = (l: string) => /^#+/.exec(l)?.[0].length ?? 0;
+	const cells = (l: string) =>
+		l
+			.replace(/`[^`]*`/g, 'x')
+			.replace(/\\\|/g, '')
+			.split('|').length;
+	let fenced = false;
+	let header: number | undefined;
+	for (const [i, line] of lines.entries()) {
+		const n = i + 1;
+		const prev = lines[i - 1] ?? '';
+		if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+		if (fenced || /^\s*(```|~~~)/.test(line)) continue;
+		const nextIndex = lines.findIndex((l, j) => j > i && l.trim() !== '');
+		const next = nextIndex < 0 ? '' : (lines[nextIndex] ?? '');
+		if (line.includes('@feature') || /<!--\s*@end/.test(line))
+			problems.push(`${n}: leftover marker`);
+		if (line.trim() === '' && i > 0 && prev.trim() === '') problems.push(`${n}: double blank line`);
+		if (isHeading(line)) {
+			if (i > 0 && prev.trim() !== '' && !/^(---|<\/?details>?|<summary>)/.test(prev))
+				problems.push(`${n}: no blank line before ${line}`);
+			if (!next || (isHeading(next) && level(next) <= level(line)))
+				problems.push(`${n}: empty section ${line}`);
+			const top = /\bTop (\d+)\b/.exec(line)?.[1];
+			if (top) {
+				const rows = lines.slice(nextIndex).findIndex((l) => !l.startsWith('|')) - 2;
+				if (rows !== Number(top)) problems.push(`${n}: ${line} lists ${rows} rows`);
+			}
+		}
+		if (
+			/:\s*$/.test(line) &&
+			/\s/.test(line.trim()) &&
+			(!next || isHeading(next) || next === '---')
+		)
+			problems.push(`${n}: dangling intro ${line}`);
+		if (line.startsWith('|')) {
+			if (header === undefined) {
+				header = cells(line);
+				if (prev.trim() !== '') problems.push(`${n}: no blank line before table`);
+			} else if (cells(line) !== header) problems.push(`${n}: column count in ${line}`);
+		} else header = undefined;
+	}
+	return problems;
 }
 
 const everything = featureDefinitions.map((f) => f.id);
@@ -299,6 +358,13 @@ describe('doc and Claude file references', () => {
 	it('every allowlisted path is shipped by the all-features render', () => {
 		const unshipped = [...PATH_ALLOWLIST.keys()].filter((path) => !hasPath(full, path));
 		expect(unshipped).toEqual([]);
+	});
+
+	it.each(matrix)('$name has well-formed docs', ({ features }) => {
+		const problems = render(features)
+			.files.filter((f) => DOC_RE.test(f.path) && f.path.endsWith('.md'))
+			.flatMap((f) => malformed(f.content).map((m) => `${f.path}:${m}`));
+		expect(problems).toEqual([]);
 	});
 
 	it.each(matrix)('$name names only what it ships', ({ features }) => {
