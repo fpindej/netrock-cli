@@ -8,6 +8,8 @@
 	import ReviewStep from '#lib/components/ReviewStep.svelte';
 	import { generator } from '#lib/stores/generator.svelte.ts';
 	import { engine } from '#lib/state/engine.svelte.ts';
+	import { config } from '#lib/state/config.svelte.ts';
+	import { decodeConfig } from '#lib/urlState.ts';
 
 	let currentStep = $state(0);
 	let mainEl: HTMLDivElement;
@@ -22,6 +24,7 @@
 	});
 
 	onMount(() => {
+		config.load(decodeConfig(location.search).config);
 		engine.start();
 		animateStepContent();
 	});

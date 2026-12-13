@@ -13,15 +13,8 @@ import {
 } from '@netrock/core';
 import { createFsSource } from '@netrock/core/node';
 import type { Plugin } from 'vite';
+import type { FileCounts, PresetId } from '../src/lib/configModel.ts';
 import { capabilityProofs, featureProofs } from '../src/lib/content/proofs.ts';
-
-export type PresetId = 'minimal' | 'standard' | 'full';
-
-/** File counts with and without the SvelteKit frontend. */
-export interface FileCounts {
-	api: number;
-	frontend: number;
-}
 
 /** Password rules of the generated project's Identity options. */
 export interface PasswordRules {
@@ -124,7 +117,7 @@ function validateProofs(templatesDir: string): void {
 	if (missing.length > 0) fail(`proof paths missing from templates/: ${missing.join(', ')}`);
 }
 
-function computeStats(templatesDir: string, siteVersion: string): SiteStats {
+export function computeStats(templatesDir: string, siteVersion: string): SiteStats {
 	registerAllManifests();
 	const source: TemplateSource = createFsSource(templatesDir);
 
