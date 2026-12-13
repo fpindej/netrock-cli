@@ -151,6 +151,17 @@
 		outline-offset: 2px;
 	}
 
+	/* Tab and panel swaps fade in; components add the class only after the first swap, never on load */
+	@keyframes panel-in {
+		from {
+			opacity: 0;
+		}
+	}
+
+	.panel-swap:not([hidden]) {
+		animation: panel-in var(--duration-panel) var(--ease-enter);
+	}
+
 	/* Pre-hide below-the-fold reveals only when JS runs and motion is allowed (see app.html) */
 	html.motion [data-reveal] {
 		opacity: 0;

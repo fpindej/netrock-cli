@@ -65,6 +65,18 @@
 	);
 	let nextSteps = $derived(workbench.downloaded ? getNextSteps(workbench.downloaded) : null);
 
+	// Swapped panels fade in. The class is set once the first swap happened, so nothing animates on load
+	let tabSwapped = $state(false);
+	let viewSwapped = $state(false);
+	$effect(() => {
+		void workbench.tab;
+		return () => (tabSwapped = true);
+	});
+	$effect(() => {
+		void workbench.view;
+		return () => (viewSwapped = true);
+	});
+
 	function shareUrl(): string {
 		const qs = encodeConfig(config.config);
 		return `${location.origin}/${qs ? `?${qs}` : ''}`;
@@ -126,6 +138,7 @@
 		tabindex={workbench.wide ? 0 : undefined}
 		hidden={showFiles}
 		class="flex min-w-0 flex-col gap-5 p-4 outline-offset-[-2px] lg:gap-4"
+		class:panel-swap={tabSwapped}
 	>
 		{#if workbench.notice}
 			<div
@@ -218,7 +231,11 @@
 		</div>
 
 		{#if workbench.view === 'next' && workbench.downloaded && nextSteps}
-			<section aria-labelledby="next-steps-title" class="border-border-subtle border-t pt-4">
+			<section
+				aria-labelledby="next-steps-title"
+				class="border-border-subtle border-t pt-4"
+				class:panel-swap={viewSwapped}
+			>
 				<h3 id="next-steps-title" tabindex="-1" class="text-text text-h3 font-semibold">
 					Next steps for {workbench.downloaded.names.kebabCase}
 				</h3>
@@ -230,7 +247,10 @@
 				</button>
 			</section>
 		{:else}
-			<div class="border-border-subtle flex min-w-0 flex-col gap-4 border-t pt-4">
+			<div
+				class="border-border-subtle flex min-w-0 flex-col gap-4 border-t pt-4"
+				class:panel-swap={viewSwapped}
+			>
 				<ProjectStats
 					features={workbench.featureCount}
 					files={workbench.files.files}
@@ -275,6 +295,7 @@
 		tabindex={workbench.wide ? 0 : undefined}
 		hidden={!showFiles}
 		class="files-body min-h-0 flex-1 p-4 outline-offset-[-2px]"
+		class:panel-swap={tabSwapped}
 	>
 		{#if showFiles}
 			<FilesPanel variant="tab" />
