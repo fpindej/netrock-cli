@@ -31,7 +31,7 @@
 	}}
 >
 	<p id="{id}-text" class="text-text text-small">
-		Turning off {feature} also removes {joinList(removals)}, which need it.
+		Turning off {feature} also removes {joinList(removals)}, which {removals.length === 1 ? 'needs' : 'need'} it.
 	</p>
 	<div class="mt-3 flex flex-wrap gap-2">
 		<button
