@@ -8,7 +8,7 @@
 
 ## What it does
 
-You pick a project name, a base port and the features you want. You get a .NET 10 Clean Architecture API, optionally with a SvelteKit frontend, that builds and passes its tests. The output matches what you would get by cloning netrock and running its `init.sh`, minus the features you left out. Nothing is uploaded: generation happens client-side.
+You pick a project name and the features you want. You get a .NET 10 Clean Architecture API, optionally with a SvelteKit frontend, that builds and passes its tests. The output matches what you would get by cloning netrock and running its `init.sh`, minus the features you left out. Nothing is uploaded: generation happens client-side. The web generator uses netrock's default base port, 13000; the local CLI lets you pick another.
 
 The current templates track **netrock v1.6.1**.
 
@@ -27,7 +27,7 @@ pnpm install
 pnpm generate
 ```
 
-The interactive CLI asks for a project name, a base port and the features. Output goes to `output/<project-name>/`.
+The interactive CLI asks for a project name, a base port and the features. Output goes to `output/<ProjectName>/`. That folder sits inside the netrock-cli repository, so move the project out before running `./setup.sh` (or pass `--no-commit`).
 
 ### After downloading
 
@@ -109,7 +109,7 @@ internal class MyProjectDbContext(DbContextOptions<MyProjectDbContext> options) 
 
 ```bash
 pnpm install
-pnpm test          # core and web unit tests
+pnpm test          # core unit, snapshot and integration tests
 pnpm build         # build all packages
 pnpm check         # svelte-check for the web UI
 pnpm generate      # interactive CLI
@@ -120,7 +120,7 @@ pnpm dev           # web UI on localhost
 
 ```bash
 # Diff the Full preset against a netrock clone initialized with init.sh
-git clone https://github.com/fpindej/netrock.git /tmp/ref
+git clone --branch v1.6.1 https://github.com/fpindej/netrock.git /tmp/ref
 (cd /tmp/ref && ./init.sh --name Acme --port 14000 --yes)
 pnpm --filter @netrock/core build
 pnpm tsx scripts/parity.ts --reference /tmp/ref --name Acme --port 14000
