@@ -11,12 +11,15 @@
 		content: string | null;
 		size: number;
 		binary: boolean;
+		/** The file could not be read. */
+		error: boolean;
 		loading: boolean;
 		/** Id of the heading, focused when the dialog opens a file. */
 		headingId: string;
+		onretry: () => void;
 	}
 
-	let { path, content, size, binary, loading, headingId }: Props = $props();
+	let { path, content, size, binary, error, loading, headingId, onretry }: Props = $props();
 
 	/** Lines shown before "Show all". */
 	const LINE_CAP = 400;
@@ -72,6 +75,14 @@
 
 		{#if loading}
 			<p class="text-text-muted text-caption">Loading {fileName}</p>
+		{:else if error}
+			<div class="flex flex-wrap items-center gap-2">
+				<p class="text-danger flex items-start gap-1.5 text-caption">
+					<Icon name="warning" class="mt-0.5" />
+					Could not load this file.
+				</p>
+				<button type="button" class={SECONDARY} onclick={onretry}>Retry</button>
+			</div>
 		{:else if binary}
 			<p class="text-text-secondary text-caption">
 				Binary file, {formatBytes(size)}. Included in the ZIP as is.

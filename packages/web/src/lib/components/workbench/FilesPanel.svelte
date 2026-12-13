@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { announcer } from '#lib/announce.svelte.ts';
 	import { engine } from '#lib/state/engine.svelte.ts';
 	import Icon from '../shell/Icon.svelte';
@@ -23,6 +23,8 @@
 	let content = $state<string | null>(null);
 	let size = $state(0);
 	let loading = $state(false);
+	/** The last read of the selected file failed. */
+	let readError = $state(false);
 	/** Dialog variant: showing the viewer instead of the tree. */
 	let viewing = $state(false);
 	let filterTimer: ReturnType<typeof setTimeout> | undefined;
@@ -38,12 +40,19 @@
 	onMount(() => engine.start());
 	onDestroy(() => clearTimeout(filterTimer));
 
-	// A file that left the project after a change closes in the viewer
+	// After a change the open file closes if it left the project, else its content is read again
 	$effect(() => {
-		if (selected && result && !result.paths.includes(selected)) {
-			selected = null;
-			viewing = false;
-		}
+		const latest = result;
+		if (!latest) return;
+		untrack(() => {
+			if (!selected) return;
+			if (!latest.paths.includes(selected)) {
+				selected = null;
+				viewing = false;
+			} else {
+				read(selected, false);
+			}
+		});
 	});
 
 	function onfilter(value: string) {
@@ -59,10 +68,9 @@
 
 	async function open(path: string) {
 		selected = path;
-		loading = true;
-		const token = ++readToken;
 		const index = result?.paths.indexOf(path) ?? -1;
 		size = index >= 0 ? (result?.sizes[index] ?? 0) : 0;
+		const reading = read(path, true);
 		if (variant === 'dialog') {
 			viewing = true;
 			await tick();
@@ -70,13 +78,26 @@
 		} else {
 			revealViewer();
 		}
+		await reading;
+	}
+
+	/**
+	 * Reads a file into the viewer; only the latest read wins. A refresh after a
+	 * change keeps the old content on screen until the new content arrives.
+	 */
+	async function read(path: string, showLoading: boolean) {
+		const token = ++readToken;
+		if (showLoading) loading = true;
+		readError = false;
 		try {
 			const file = await engine.readFile(path);
 			if (token !== readToken) return;
 			content = file.text;
 			size = file.size;
 		} catch {
-			if (token === readToken) content = null;
+			if (token !== readToken) return;
+			content = null;
+			readError = true;
 		} finally {
 			if (token === readToken) loading = false;
 		}
@@ -171,9 +192,11 @@
 					path={selected}
 					{content}
 					{size}
-					binary={!loading && selected !== null && content === null}
+					binary={!loading && !readError && selected !== null && content === null}
+					error={readError}
 					{loading}
 					{headingId}
+					onretry={() => selected && read(selected, true)}
 				/>
 			</div>
 		{/if}
