@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Templated JSON files no longer keep a trailing comma after a gated entry
 - Reduced frontends (no auth, no admin and similar) pass lint, prettier and type checks
 - `UserService` only injects file storage when avatars are enabled
+- `setup.sh` is executable straight out of the downloaded ZIP, so `./setup.sh` no longer needs `chmod +x`
+- Generated docs, skills and `FILEMAP.md` no longer describe features, routes or audit behavior missing from your feature set
 
 ## [0.10.0] - 2026-08-17
 
