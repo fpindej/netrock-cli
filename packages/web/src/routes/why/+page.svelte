@@ -7,6 +7,7 @@
 	import LinkButton from '#lib/components/content/LinkButton.svelte';
 	import { layoutDependencyGraph } from '#lib/components/content/dependencyGraph.ts';
 	import Icon from '#lib/components/shell/Icon.svelte';
+	import Seo from '#lib/seo/Seo.svelte';
 	import { pageMeta } from '#lib/seo/site.ts';
 
 	// Runs at prerender only (csr is off), so the layout costs the browser nothing
@@ -15,10 +16,7 @@
 	const link = 'py-1 text-accent-text underline-offset-4 hover:underline focus-visible:underline';
 </script>
 
-<svelte:head>
-	<title>{pageMeta.why.title}</title>
-	<meta name="description" content={pageMeta.why.description} />
-</svelte:head>
+<Seo {...pageMeta.why} />
 
 <div class="mx-auto w-full max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
 	<article class="max-w-[68ch] text-text-secondary">

@@ -4,16 +4,14 @@
 	import VersionIndex from '#lib/components/content/VersionIndex.svelte';
 	import Icon from '#lib/components/shell/Icon.svelte';
 	import { releases } from '#lib/seo/releases.ts';
+	import Seo from '#lib/seo/Seo.svelte';
 	import { FEED_PATH, pageMeta } from '#lib/seo/site.ts';
 
 	const linkClass =
 		'inline-flex min-h-8 items-center gap-1.5 text-small text-accent-text underline-offset-4 hover:underline focus-visible:underline pointer-coarse:min-h-11';
 </script>
 
-<svelte:head>
-	<title>{pageMeta.changelog.title}</title>
-	<meta name="description" content={pageMeta.changelog.description} />
-</svelte:head>
+<Seo {...pageMeta.changelog} feed />
 
 <div class="mx-auto w-full max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
 	<header class="max-w-[68ch]">

@@ -1,14 +1,12 @@
 <script lang="ts">
 	import ClosingBand from '#lib/components/content/ClosingBand.svelte';
 	import FaqItem from '#lib/components/content/FaqItem.svelte';
-	import { faqGroups } from '#lib/components/content/faq.ts';
+	import { faqGroups, faqJsonLd } from '#lib/components/content/faq.ts';
+	import Seo from '#lib/seo/Seo.svelte';
 	import { pageMeta } from '#lib/seo/site.ts';
 </script>
 
-<svelte:head>
-	<title>{pageMeta.faq.title}</title>
-	<meta name="description" content={pageMeta.faq.description} />
-</svelte:head>
+<Seo {...pageMeta.faq} jsonLd={faqJsonLd()} />
 
 <div class="mx-auto w-full max-w-[1200px] px-4 pt-12 pb-16 sm:px-6 md:pt-16 md:pb-24 lg:px-8">
 	<header class="max-w-[68ch]">

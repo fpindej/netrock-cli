@@ -1,12 +1,10 @@
 <script lang="ts">
 	import LinkButton from '#lib/components/content/LinkButton.svelte';
+	import Seo from '#lib/seo/Seo.svelte';
 	import { pageMeta } from '#lib/seo/site.ts';
 </script>
 
-<svelte:head>
-	<title>{pageMeta.notFound.title}</title>
-	<meta name="robots" content="noindex" />
-</svelte:head>
+<Seo title={pageMeta.notFound.title} noindex />
 
 <div class="mx-auto w-full max-w-[1200px] px-4 py-16 sm:px-6 md:py-24 lg:px-8">
 	<h1 class="text-h1-page text-text">Nothing here</h1>

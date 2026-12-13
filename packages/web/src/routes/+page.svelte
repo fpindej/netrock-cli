@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { stats } from 'virtual:stats';
-	import { pageMeta } from '#lib/seo/site.ts';
+	import Seo from '#lib/seo/Seo.svelte';
+	import { pageMeta, webApplicationJsonLd } from '#lib/seo/site.ts';
 	import FaqTeaser from '#lib/components/sections/FaqTeaser.svelte';
 	import FitAndLimits from '#lib/components/sections/FitAndLimits.svelte';
 	import HomeClosingBand from '#lib/components/sections/HomeClosingBand.svelte';
@@ -18,10 +19,13 @@
 	let { data }: Props = $props();
 </script>
 
-<svelte:head>
-	<title>{pageMeta.home.title}</title>
-	<meta name="description" content={pageMeta.home.description} />
-</svelte:head>
+<Seo
+	title={pageMeta.home.title}
+	description={pageMeta.home.description}
+	canonical={pageMeta.home.canonical}
+	feed
+	jsonLd={webApplicationJsonLd(stats.siteVersion)}
+/>
 
 <Hero netrockVersion={stats.netrockVersion} />
 <Workbench />
