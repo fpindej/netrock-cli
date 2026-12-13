@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { generator } from '#lib/stores/generator.svelte.ts';
-	import { zipSync, strToU8, type Zippable } from 'fflate';
 	import FileTree from './FileTree.svelte';
 	import AnimatedNumber from './AnimatedNumber.svelte';
 
@@ -29,33 +28,10 @@
 		setTimeout(() => (copiedCmd = null), 2000);
 	}
 
-	function download() {
-		const project = generator.project;
-		if (!project) return;
-
+	async function download() {
 		isDownloading = true;
-
 		try {
-			const files: Zippable = {};
-			const rootDir = project.names.kebabCase;
-			const executableAttr = 0o100755 << 16;
-			for (const file of project.files) {
-				const data = strToU8(file.content);
-				const isExecutable = file.path.endsWith('.sh');
-				files[`${rootDir}/${file.path}`] = isExecutable ? [data, { attrs: executableAttr, os: 3 }] : data;
-			}
-			for (const file of project.binaryFiles) {
-				files[`${rootDir}/${file.path}`] = file.data;
-			}
-
-			const zipped = zipSync(files);
-			const blob = new Blob([zipped as unknown as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = `${rootDir}.zip`;
-			a.click();
-			URL.revokeObjectURL(url);
+			await generator.download();
 		} finally {
 			isDownloading = false;
 		}
@@ -67,7 +43,7 @@
 		Review &amp; download
 	</div>
 
-	{#if generator.project}
+	{#if generator.isValidName}
 		<!-- Stats -->
 		<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
 			<div class="animate-card rounded-xl border border-border-subtle bg-surface px-4 py-3 text-center">
@@ -100,7 +76,7 @@
 
 		<!-- Enabled features summary -->
 		<div class="mb-6 flex flex-wrap gap-1.5">
-			{#each generator.project.summary.enabledFeatures as featureId}
+			{#each [...generator.resolvedFeatures] as featureId}
 				{@const def = generator.definitions.find((d) => d.id === featureId)}
 				<span
 					class="animate-pill rounded-full border border-accent/20 bg-accent-dim px-2.5 py-1 font-mono text-xs text-accent-light"
@@ -135,7 +111,7 @@
 			</summary>
 			<div class="border-t border-amber/15 px-5 py-4 text-sm leading-relaxed text-text-secondary">
 				<p class="mb-3 text-xs text-text-muted">
-					Local dev works out of the box (Aspire orchestrates{generator.resolvedFeatures.has('frontend') ? ' the SvelteKit dev server,' : ''} .NET API, Postgres{generator.resolvedFeatures.has('email') ? ', MailPit' : ''}{generator.resolvedFeatures.has('file-storage') ? ', RustFS' : ''} automatically). These items need your input for production.
+					Local dev works out of the box (Aspire orchestrates{generator.resolvedFeatures.has('frontend') ? ' the SvelteKit dev server,' : ''} .NET API, Postgres{generator.resolvedFeatures.has('email') ? ', MailPit' : ''}{generator.resolvedFeatures.has('file-storage') ? ', MinIO' : ''} automatically). These items need your input for production.
 				</p>
 				<ul class="space-y-1.5">
 					<li>
@@ -179,7 +155,7 @@
 						<li>
 							<span class="font-mono text-xs text-amber">Storage</span> - Configure
 							<code class="text-xs">FileStorage__*</code> for your S3
-							provider (RustFS handles local dev)
+							provider (MinIO handles local dev)
 						</li>
 					{/if}
 					<li>
@@ -309,8 +285,8 @@
 				{/each}
 			</div>
 			<p class="mt-3 text-xs leading-relaxed text-text-muted">
-				The setup script checks prerequisites, restores and builds, creates the initial database
-				migration, runs the tests, commits the migration, and then deletes itself.
+				The setup script checks prerequisites, configures ports, creates the initial database
+				migration, initializes git, and verifies the build.
 			</p>
 		</div>
 

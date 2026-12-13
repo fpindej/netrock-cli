@@ -2,31 +2,15 @@ import {
 	featureDefinitions,
 	resolveFeatures,
 	getCascadeRemovals,
-	generateProject,
-	validateProjectName,
-	registerAllManifests,
+	deriveNames,
 	presets,
+	DEFAULT_BASE_PORT,
+	DEFAULT_SUPERUSER,
 	type FeatureId,
-	type GeneratedProject,
-	type TemplateSource,
 	type Feature
 } from '@netrock/core';
-import { textFiles, binaryFiles } from 'virtual:templates';
-
-registerAllManifests();
-
-const source: TemplateSource = {
-	getFile: (path: string) => textFiles.get(path),
-	getBinaryFile(path: string) {
-		const b64 = binaryFiles.get(path);
-		if (!b64) return undefined;
-		const bin = atob(b64);
-		const arr = new Uint8Array(bin.length);
-		for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-		return arr;
-	},
-	listFiles: () => [...textFiles.keys(), ...binaryFiles.keys()]
-};
+import type { PlainConfig } from '#lib/engine/protocol.ts';
+import { engine } from '#lib/state/engine.svelte.ts';
 
 const GROUP_LABELS: Record<string, string> = {
 	core: 'Foundation',
@@ -83,7 +67,7 @@ function computeNotes(features: Set<FeatureId>): FeatureNote[] {
 		notes.push({
 			title: 'Storage without avatars',
 			message:
-				'S3-compatible file storage is available for custom use. Add Avatar Uploads for built-in profile image handling.'
+				'S3/MinIO file storage is available for custom use. Add Avatar Uploads for built-in profile image handling.'
 		});
 	}
 
@@ -143,35 +127,26 @@ class GeneratorState {
 		)
 	);
 
-	/** Validation error for the project name (same rules as netrock init), or null when valid. */
-	nameError = $derived(validateProjectName(this.projectName));
+	isValidName = $derived(
+		this.projectName.trim().length > 0 && /^[a-zA-Z][a-zA-Z0-9-]*$/.test(this.projectName.trim())
+	);
 
-	isValidName = $derived(this.nameError === null);
+	/** The configuration as plain data for the generator worker. */
+	plainConfig = $derived.by((): PlainConfig => ({
+		name: this.projectName.trim(),
+		basePort: DEFAULT_BASE_PORT,
+		features: [...this.resolvedFeatures],
+		options: Object.fromEntries([...this.featureOptions].map(([id, options]) => [id, [...options]]))
+	}));
 
-	project = $derived.by((): GeneratedProject | null => {
-		if (!this.isValidName) return null;
-		return generateProject(
-			{
-				projectName: this.projectName.trim(),
-				features: this.resolvedFeatures,
-				featureOptions: this.featureOptions.size > 0 ? this.featureOptions : undefined
-			},
-			source
-		);
-	});
-
-	filePaths = $derived.by((): string[] => {
-		const p = this.project;
-		if (!p) return [];
-		return [...p.files.map((f) => f.path), ...p.binaryFiles.map((f) => f.path)].sort();
-	});
+	filePaths = $derived(engine.result?.paths ?? []);
 
 	notes = $derived.by((): FeatureNote[] => {
 		return computeNotes(this.resolvedFeatures);
 	});
 
 	featureCount = $derived(this.resolvedFeatures.size);
-	fileCount = $derived(this.project?.summary.totalFiles ?? 0);
+	fileCount = $derived(engine.result?.totalFiles ?? 0);
 	isFrontendEnabled = $derived(this.frontendEnabled);
 
 	groups = groupFeatures();
@@ -275,7 +250,7 @@ class GeneratorState {
 
 		// Restore name
 		const name = params.get('name');
-		if (name && validateProjectName(name) === null) {
+		if (name && /^[a-zA-Z][a-zA-Z0-9-]*$/.test(name)) {
 			this.projectName = name;
 		}
 
@@ -290,6 +265,15 @@ class GeneratorState {
 		if (url !== `${window.location.pathname}${window.location.search}`) {
 			history.replaceState(null, '', url);
 		}
+	}
+
+	/** Builds and saves the ZIP through the generator worker. */
+	download(): Promise<boolean> {
+		const name = this.projectName.trim();
+		return engine.download(
+			{ ...this.plainConfig, superuser: DEFAULT_SUPERUSER },
+			`${deriveNames(name).kebabCase}.zip`
+		);
 	}
 
 	isEnabled(id: FeatureId): boolean {

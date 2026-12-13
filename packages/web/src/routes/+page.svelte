@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { tick, onMount } from 'svelte';
 	import { animate, stagger } from 'animejs';
-	import { zipSync, strToU8, type Zippable } from 'fflate';
 	import Header from '#lib/components/Header.svelte';
 	import WizardProgress from '#lib/components/WizardProgress.svelte';
 	import NameStep from '#lib/components/NameStep.svelte';
 	import StackStep from '#lib/components/StackStep.svelte';
 	import ReviewStep from '#lib/components/ReviewStep.svelte';
 	import { generator } from '#lib/stores/generator.svelte.ts';
+	import { engine } from '#lib/state/engine.svelte.ts';
 
 	let currentStep = $state(0);
 	let mainEl: HTMLDivElement;
@@ -17,7 +17,12 @@
 		generator.syncToUrl();
 	});
 
+	$effect(() => {
+		engine.requestList(generator.plainConfig);
+	});
+
 	onMount(() => {
+		engine.start();
 		animateStepContent();
 	});
 
@@ -109,49 +114,20 @@
 		transitioning = false;
 	}
 
-	let isDownloading = $state(false);
-	let downloadDone = $state(false);
+	let isDownloading = $derived(
+		engine.downloadState === 'preparing' || engine.downloadState === 'zipping'
+	);
+	let downloadDone = $derived(engine.downloadState === 'done');
 
-	function download() {
-		const project = generator.project;
-		if (!project) return;
-		isDownloading = true;
-		try {
-			const files: Zippable = {};
-			const rootDir = project.names.kebabCase;
-			const executableAttr = 0o100755 << 16;
-			for (const file of project.files) {
-				const data = strToU8(file.content);
-				const isExecutable = file.path.endsWith('.sh');
-				files[`${rootDir}/${file.path}`] = isExecutable
-					? [data, { attrs: executableAttr, os: 3 }]
-					: data;
-			}
-			for (const file of project.binaryFiles) {
-				files[`${rootDir}/${file.path}`] = file.data;
-			}
-			const zipped = zipSync(files);
-			const blob = new Blob([zipped as unknown as Uint8Array<ArrayBuffer>], {
-				type: 'application/zip'
-			});
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = `${rootDir}.zip`;
-			a.click();
-			URL.revokeObjectURL(url);
-
-			isDownloading = false;
-			downloadDone = true;
+	async function download() {
+		if (!generator.isValidName) return;
+		if (await generator.download()) {
 			requestAnimationFrame(() => {
 				const btn = document.querySelector('.dl-btn');
 				if (btn) {
 					animate(btn, { scale: [1, 1.05, 1], duration: 400, ease: 'outCubic' });
 				}
 			});
-			setTimeout(() => (downloadDone = false), 2500);
-		} catch {
-			isDownloading = false;
 		}
 	}
 
