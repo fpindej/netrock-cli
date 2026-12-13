@@ -714,8 +714,8 @@ Rules across them:
 
 <!-- @feature admin -->
 Planned design for system role permission sets and operator elevation: [Multitenancy roadmap](multitenancy.md#roadmap).
-<!-- @end -->
 
+<!-- @end -->
 <!-- @end -->
 <!-- @end -->
 ---

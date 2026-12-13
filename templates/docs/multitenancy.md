@@ -175,8 +175,8 @@ Scope, guard, admin navigation and actor log changes shipped in v1.4.0 (#572 to 
 | `AppRolesTests` | Unit | `Superuser` is not the only platform definition, or ranks differ from (100, 200, 300) | Update for `Platform` definitions; add your ranks |
 | `RoleClaimReaderTests` | Architecture | An unlisted method reads stored role claims raw | Readers apply `RolePermissionPolicy.Effective` and join `FilteringReaders`; methods that only replace, add or revoke claims join `Writers` |
 | `BootstrapLoggerTests` | Architecture | A type in Infrastructure or WebApi other than `Program` uses the static Serilog `Log` (the console-only bootstrap logger) | Use `ILogger<T>` or the DI `Serilog.ILogger`; your `InitializeDatabaseAsync` seeding steps can take the logger passed to the built-in ones |
-
 <!-- @feature frontend -->
+
 <!-- @feature claude -->
 Because both frontend tests read those backend files, the template's CI `frontend` paths filter (`.github/workflows/ci.yml`) matches `src/backend/MyProject.Application/Features/Audit/AuditActions.cs` and `src/backend/MyProject.Application/Identity/Constants/AppPermissions.cs`, and its CLAUDE.md runs the frontend checks when either changes. Do the same, or a backend-only change to either file skips those tests.
 <!-- @end -->
