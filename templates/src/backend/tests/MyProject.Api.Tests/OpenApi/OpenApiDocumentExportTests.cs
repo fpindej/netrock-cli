@@ -4,8 +4,16 @@ using MyProject.Api.Tests.Fixtures;
 namespace MyProject.Api.Tests.OpenApi;
 
 /// <summary>
+// @feature claude-skills+frontend
 /// Exports the v1 OpenAPI document from the in-process test host, so frontend types can be
 /// regenerated without a running API, database or Docker (see <c>.claude/skills/gen-types</c>).
+// @end
+// @feature !claude-skills
+/// Exports the v1 OpenAPI document from the in-process test host, without a running API, database or Docker.
+// @end
+// @feature claude-skills+!frontend
+/// Exports the v1 OpenAPI document from the in-process test host, without a running API, database or Docker.
+// @end
 /// </summary>
 public class OpenApiDocumentExportTests
 {
@@ -57,7 +65,15 @@ public class OpenApiDocumentExportTests
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ExportPathVariable)))
             {
+                // @feature claude-skills+frontend
                 Skip = $"Set {ExportPathVariable} to export the OpenAPI document (gen-types skill).";
+                // @end
+                // @feature !claude-skills
+                Skip = $"Set {ExportPathVariable} to export the OpenAPI document.";
+                // @end
+                // @feature claude-skills+!frontend
+                Skip = $"Set {ExportPathVariable} to export the OpenAPI document.";
+                // @end
             }
         }
     }

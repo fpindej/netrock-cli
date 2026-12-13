@@ -87,7 +87,7 @@
       "Bash(docker port *)",
       "Bash(docker inspect *)",
       // @feature claude-skills
-      // @feature frontend
+      // @feature auth+frontend
       "Bash(bash .claude/skills/gen-types/scripts/generate.sh)",
       // @end
       // @end

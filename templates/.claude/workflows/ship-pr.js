@@ -105,7 +105,7 @@ const BASE_RULE = A.base
 const CONTEXT = `Before anything else read ${WT}/CLAUDE.md (hard rules, verification commands) and the rule files in ${WT}/.claude/rules/ that match the paths you will touch or review (backend.md for src/backend, frontend.md for src/frontend, infra.md for Dockerfiles, .github, AppHost, init scripts). Procedures live in ${WT}/.claude/skills/<name>/SKILL.md; read the one that matches the task (for example add-permission, new-entity, gen-types).`
 // @end
 // @feature !auth
-const CONTEXT = `Before anything else read ${WT}/CLAUDE.md (hard rules, verification commands) and the rule files in ${WT}/.claude/rules/ that match the paths you will touch or review (backend.md for src/backend, frontend.md for src/frontend, infra.md for Dockerfiles, .github, AppHost, init scripts). Procedures live in ${WT}/.claude/skills/<name>/SKILL.md; read the one that matches the task (for example new-entity, gen-types).`
+const CONTEXT = `Before anything else read ${WT}/CLAUDE.md (hard rules, verification commands) and the rule files in ${WT}/.claude/rules/ that match the paths you will touch or review (backend.md for src/backend, frontend.md for src/frontend, infra.md for Dockerfiles, .github, AppHost, init scripts). Procedures live in ${WT}/.claude/skills/<name>/SKILL.md; read the one that matches the task (for example new-entity, new-endpoint).`
 // @end
 // @end
 // @feature !claude-skills

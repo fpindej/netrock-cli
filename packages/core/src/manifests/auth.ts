@@ -659,7 +659,7 @@ export function registerAuthManifest(): void {
 			},
 			{
 				path: 'src/backend/tests/MyProject.Api.Tests/OpenApi/OpenApiDocumentExportTests.cs',
-				templated: false
+				templated: true
 			},
 			{
 				path: 'src/backend/tests/MyProject.Api.Tests/Persistence/DataProtectionRegistrationTests.cs',

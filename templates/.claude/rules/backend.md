@@ -15,10 +15,13 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 ## Couplings outside src/backend
 
 <!-- @feature frontend -->
-<!-- @feature claude-skills -->
+<!-- @feature claude-skills+auth -->
 - DTO, route or status-code change: regenerate `src/frontend/src/lib/api/v1.d.ts` with `/gen-types` (`.claude/skills/gen-types/SKILL.md`).
 <!-- @end -->
 <!-- @feature !claude-skills -->
+- DTO, route or status-code change: regenerate `src/frontend/src/lib/api/v1.d.ts` (`pnpm run api:generate` in `src/frontend` against a running API).
+<!-- @end -->
+<!-- @feature claude-skills+!auth -->
 - DTO, route or status-code change: regenerate `src/frontend/src/lib/api/v1.d.ts` (`pnpm run api:generate` in `src/frontend` against a running API).
 <!-- @end -->
 <!-- @end -->
@@ -153,23 +156,22 @@ Extends the CLAUDE.md hard rules. Copy the nearest existing feature (controller,
 
 <!-- @feature auth -->
 - `Unit.Tests`: no mocks or DI. `Component.Tests`: `TestDbContextFactory.Create()` (InMemory), NSubstitute, `IdentityMockHelpers`. `Api.Tests`: `Fixtures/CustomWebApplicationFactory`. `Architecture.Tests`: layer dependencies, naming, visibility and IL-scanned guards (`RoleClaimReaderTests`, `LogTemplateTests`, `BootstrapLoggerTests`, `AccessModifierTests`).
-<!-- @end -->
-<!-- @feature !auth -->
-- `Unit.Tests`: no mocks or DI. `Component.Tests`: `TestDbContextFactory.Create()` (InMemory), NSubstitute. `Api.Tests`: `Fixtures/CustomWebApplicationFactory`. `Architecture.Tests`: layer dependencies, naming, visibility and IL-scanned guards (`LogTemplateTests`, `BootstrapLoggerTests`, `AccessModifierTests`).
-<!-- @end -->
+<!-- @feature jobs -->
 - InMemory does not translate queries like PostgreSQL; real-database tests use `[PostgresFact]`, which skips silently unless `TEST_POSTGRES_CONNECTION_STRING` is set.
-- API tests run in the Testing environment (`appsettings.Testing.json`: jobs, email and caching off). Mocks live on the shared factory: a new service mock is a Substitute property, swapped in its registration and cleared in `ResetMocks()`; every test class ctor calls `_factory.ResetMocks()`.
-<!-- @feature auth -->
-- Auth headers from `TestAuth` (`Fixtures/TestAuthHandler.cs`): `User()`, `WithPermissions(...)`, `Admin(...)`, `Superuser()` (platform operator), `WithUserAndPermissions(id, ...)`; no header gives 401. 200/201 bodies assert against frozen records in `Api.Tests/Contracts/ResponseContracts.cs`.
 <!-- @end -->
-<!-- @feature frontend -->
-<!-- @feature claude-skills -->
+- API tests run in the Testing environment (`appsettings.Testing.json`: jobs, email and caching off). Mocks live on the shared factory: a new service mock is a Substitute property, swapped in its registration and cleared in `ResetMocks()`; every test class ctor calls `_factory.ResetMocks()`.
+- Auth headers from `TestAuth` (`Fixtures/TestAuthHandler.cs`): `User()`, `WithPermissions(...)`, `Admin(...)`, `Superuser()` (platform operator), `WithUserAndPermissions(id, ...)`; no header gives 401. 200/201 bodies assert against frozen records in `Api.Tests/Contracts/ResponseContracts.cs`.
+<!-- @feature frontend+claude-skills -->
 - Options validation tests: `Component.Tests/Validation/` (WebApi options in `Api.Tests/Validation/`). Names `{Method}_{Scenario}_{Expected}`. No conditional tests (the one exception is the skip-by-default `OpenApiDocumentExportTests` that /gen-types runs). No new test frameworks or packages without asking.
 <!-- @end -->
-<!-- @feature !claude-skills -->
+<!-- @feature frontend+!claude-skills -->
 - Options validation tests: `Component.Tests/Validation/` (WebApi options in `Api.Tests/Validation/`). Names `{Method}_{Scenario}_{Expected}`. No conditional tests (the one exception is the skip-by-default `OpenApiDocumentExportTests`). No new test frameworks or packages without asking.
-<!-- @end -->
 <!-- @end -->
 <!-- @feature !frontend -->
 - Options validation tests: `Component.Tests/Validation/` (WebApi options in `Api.Tests/Validation/`). Names `{Method}_{Scenario}_{Expected}`. No conditional tests (the one exception is the skip-by-default `OpenApiDocumentExportTests`). No new test frameworks or packages without asking.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !auth -->
+- `Unit.Tests`: no mocks or DI. `Architecture.Tests`: layer dependencies, naming, visibility and IL-scanned guards (`BootstrapLoggerTests`, `AccessModifierTests`). No component or API integration test project ships yet; add one before writing tests that need a DbContext or an HTTP host.
+- Names `{Method}_{Scenario}_{Expected}`. No conditional tests. No new test frameworks or packages without asking.
 <!-- @end -->

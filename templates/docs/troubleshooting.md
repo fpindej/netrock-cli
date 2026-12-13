@@ -322,10 +322,13 @@ Keep `modules` in `settings.json` pointing at `./node_modules/...` paths. `src/i
 
 The message contains `Property 'xxx' does not exist on type` after a backend DTO or endpoint change.
 
-<!-- @feature claude-skills -->
+<!-- @feature claude-skills+auth -->
 **Cause:** `v1.d.ts` is generated from the API's OpenAPI spec and was not regenerated. **Fix:** with the API running, run `cd src/frontend && pnpm run api:generate`. Without a running API (or in the un-initialized template), run `bash .claude/skills/gen-types/scripts/generate.sh` from the repository root instead: it exports the spec through the API test host and produces the same file ([Frontend API Types](development.md#frontend-api-types)). Never hand-edit `v1.d.ts`.
 <!-- @end -->
 <!-- @feature !claude-skills -->
+**Cause:** `v1.d.ts` is generated from the API's OpenAPI spec and was not regenerated. **Fix:** with the API running, run `cd src/frontend && pnpm run api:generate` ([Frontend API Types](development.md#frontend-api-types)). Never hand-edit `v1.d.ts`.
+<!-- @end -->
+<!-- @feature claude-skills+!auth -->
 **Cause:** `v1.d.ts` is generated from the API's OpenAPI spec and was not regenerated. **Fix:** with the API running, run `cd src/frontend && pnpm run api:generate` ([Frontend API Types](development.md#frontend-api-types)). Never hand-edit `v1.d.ts`.
 <!-- @end -->
 

@@ -36,7 +36,7 @@ Route group: `(app)` holds the app shell pages.
 - New response schemas get a type alias in `src/frontend/src/lib/types/index.ts` after /gen-types (`.claude/skills/gen-types/SKILL.md`).
 <!-- @end -->
 <!-- @feature !auth -->
-- New response schemas are read as `components['schemas']['Name']` from `$lib/api/v1.d.ts` after /gen-types (`.claude/skills/gen-types/SKILL.md`).
+- New response schemas are read as `components['schemas']['Name']` from `$lib/api/v1.d.ts` after `pnpm run api:generate` against a running API.
 <!-- @end -->
 <!-- @feature admin -->
 <!-- @feature jobs -->

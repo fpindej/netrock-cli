@@ -43,8 +43,11 @@ If an entity changed, add a migration; after backend changes, rebuild `api` in t
 <!-- @feature claude-skills -->
 ## Adding a Feature
 
-<!-- @feature frontend -->
+<!-- @feature frontend+auth -->
 Use these Claude Code skills; run each as a slash command. For a full feature, chain `/new-entity`, `/new-endpoint`, `/gen-types` and `/new-page`.
+<!-- @end -->
+<!-- @feature frontend+!auth -->
+Use these Claude Code skills; run each as a slash command. For a full feature, chain `/new-entity`, `/new-endpoint` and `/new-page`, regenerating the [frontend API types](#frontend-api-types) after the endpoint.
 <!-- @end -->
 <!-- @feature !frontend -->
 Use these Claude Code skills; run each as a slash command. For a full feature, chain `/new-entity` and `/new-endpoint`.
@@ -67,7 +70,7 @@ Use these Claude Code skills; run each as a slash command. For a full feature, c
 <!-- @end -->
 <!-- @feature !auth -->
 <!-- @end -->
-<!-- @feature frontend -->
+<!-- @feature auth+frontend -->
 | [`/gen-types`](../.claude/skills/gen-types/SKILL.md) | Regenerate frontend API types from the backend OpenAPI spec |
 <!-- @end -->
 
@@ -340,7 +343,7 @@ Migrations apply automatically when the API starts in Development. For other env
 cd src/frontend && pnpm run api:generate
 ```
 
-<!-- @feature claude-skills -->
+<!-- @feature claude-skills+auth -->
 Without a running API, run the `/gen-types` skill's script from the repository root instead; it exports the spec through the API test host and produces the same file:
 
 ```bash

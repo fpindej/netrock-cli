@@ -26,7 +26,7 @@ Implement the task you are given in the tree you are pointed at.
 - Multi-file procedures live in `.claude/skills/<name>/SKILL.md` (add-permission, new-entity, new-endpoint, new-page, gen-types, add-env-var, ...). Use the matching one, through the Skill tool or by reading the file.
 <!-- @end -->
 <!-- @feature !auth -->
-- Multi-file procedures live in `.claude/skills/<name>/SKILL.md` (new-entity, new-endpoint, new-page, gen-types, add-env-var, ...). Use the matching one, through the Skill tool or by reading the file.
+- Multi-file procedures live in `.claude/skills/<name>/SKILL.md` (new-entity, new-endpoint, new-page, add-env-var, ...). Use the matching one, through the Skill tool or by reading the file.
 <!-- @end -->
 <!-- @end -->
 <!-- @feature !frontend -->

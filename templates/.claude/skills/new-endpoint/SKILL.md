@@ -86,8 +86,11 @@ Return a typed response: `Ok(response)` or `Created(string.Empty, response)`.
 <!-- @end -->
 <!-- @end -->
 <!-- @end -->
-<!-- @feature frontend -->
+<!-- @feature frontend+auth -->
 - Any request or response shape change is a public API change: check FILEMAP.md, then regenerate the frontend types with /gen-types (`.claude/skills/gen-types/SKILL.md`). Never hand-edit `v1.d.ts`.
+<!-- @end -->
+<!-- @feature frontend+!auth -->
+- Any request or response shape change is a public API change: check FILEMAP.md, then regenerate the frontend types with `pnpm run api:generate` in `src/frontend` against a running API. Never hand-edit `v1.d.ts`.
 <!-- @end -->
 <!-- @feature !frontend -->
 - Any request or response shape change is a public API change: check FILEMAP.md.

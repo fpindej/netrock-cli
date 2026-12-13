@@ -1,4 +1,4 @@
-# @feature frontend
+# @feature auth+frontend
 #!/usr/bin/env bash
 # Regenerates src/frontend/src/lib/api/v1.d.ts without a running API.
 # 1. Runs the skip-by-default Api.Tests export test (Testing env, InMemory DB) with OPENAPI_EXPORT_PATH set,
