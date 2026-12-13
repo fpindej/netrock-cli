@@ -126,23 +126,19 @@ async function main(): Promise<void> {
 	const defaultDir = resolve('output', deriveNames(projectName).pascalCase);
 	const outputDir = await input({
 		message: 'Output directory',
-		default: defaultDir
+		default: defaultDir,
+		// Writing over an earlier generation would leave its stale files (dropped features,
+		// migrations and .git from setup) mixed into the new project, so require an empty one
+		validate: (value) => {
+			const dir = resolve(value);
+			return existsSync(dir) && readdirSync(dir).length > 0
+				? `${dir} is not empty. Pick an empty or new directory.`
+				: true;
+		}
 	});
 	const resolvedOutput = resolve(outputDir);
 
-	// 5. Check if directory exists and has files
-	if (existsSync(resolvedOutput) && readdirSync(resolvedOutput).length > 0) {
-		const overwrite = await confirm({
-			message: `${resolvedOutput} is not empty. Overwrite?`,
-			default: false
-		});
-		if (!overwrite) {
-			console.log('Aborted.');
-			process.exit(0);
-		}
-	}
-
-	// 6. Generate
+	// 5. Generate
 	console.log('\nGenerating...\n');
 
 	registerAllManifests();
@@ -156,7 +152,7 @@ async function main(): Promise<void> {
 
 	writeProject(result, resolvedOutput);
 
-	// 7. Summary
+	// 6. Summary
 	const effectiveSet = new Set(result.summary.enabledFeatures);
 	const skipped = [...selectedFeatures].filter((f) => !effectiveSet.has(f));
 	const featureNames = featureDefinitions.filter((f) => effectiveSet.has(f.id)).map((f) => f.name);
