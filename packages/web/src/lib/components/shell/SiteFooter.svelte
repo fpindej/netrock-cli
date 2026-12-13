@@ -25,7 +25,7 @@
 
 	const securityUrl = `https://github.com/fpindej/netrock/blob/v${stats.netrockVersion}/SECURITY.md`;
 	const linkClass =
-		'text-text-secondary hover:text-text inline-flex min-h-8 items-center py-1 text-sm transition-colors duration-(--duration-hover) pointer-coarse:min-h-11';
+		'text-text-secondary hover:text-text inline-flex min-h-8 items-center py-1 text-sm transition-colors duration-(--duration-hover) pointer-coarse:min-h-11 pointer-coarse:min-w-11';
 </script>
 
 <footer class="border-border-subtle border-t">

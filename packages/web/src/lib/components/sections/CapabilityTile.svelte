@@ -30,7 +30,7 @@
 	<h3 id="capability-{tile.id}" class="text-h3 text-text">{tile.title}</h3>
 	<p class="text-small text-text-secondary mt-2">{tile.body}</p>
 
-	<div class="mt-4 mb-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+	<div class="mt-4 mb-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
 		<span class="text-label text-text-muted font-mono uppercase">Proof</span>
 		<ul class="flex min-w-0 flex-wrap gap-x-3">
 			{#each tile.proofs as path (path)}
@@ -38,7 +38,7 @@
 					<a
 						href={proofUrl(path, netrockVersion)}
 						rel="noreferrer"
-						class="text-accent-text inline-block py-1 font-mono text-xs [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:underline"
+						class="text-accent-text inline-flex min-h-6 items-center py-1 font-mono text-xs [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
 						><span class="sr-only">{path} in NETrock {netrockVersion}</span><span aria-hidden="true"
 							>{shortPath(path)}</span
 						></a
