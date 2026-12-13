@@ -6,7 +6,7 @@ import { getManifests } from '../../src/features/manifest.js';
 import { createFsSource } from '../../src/engine/fs-source.js';
 import { featureDefinitions } from '../../src/features/definitions.js';
 import { presets } from '../../src/presets/index.js';
-import { resolveFeatures } from '../../src/graph/resolver.js';
+import { resolveFeatures, getCascadeRemovals } from '../../src/graph/resolver.js';
 import type { GeneratedProject, TemplateSource } from '../../src/engine/types.js';
 import type { FeatureId } from '../../src/features/types.js';
 
@@ -203,5 +203,116 @@ describe('manifests and templates/ agree', () => {
 			.map(([path]) => path)
 			.sort();
 		expect(untemplatedWithMarkers).toEqual([]);
+	});
+});
+
+/**
+ * FILEMAP tells agents which files to update together, so in every combination
+ * each backticked path or project type it names must exist in that render.
+ * A name counts as project-owned when the all-features render ships it (a file
+ * path, a file stem or an identifier in its source); it is missing when the
+ * combination does not.
+ */
+describe('FILEMAP references', () => {
+	/** Framework API and wire names that FILEMAP quotes but no project file declares. */
+	const FRAMEWORK_NAMES = new Set(['HasComment', 'WithEnvironment', 'anchorRoleName']);
+	const SOURCE_RE = /^(?:src|deploy|\.github)\//;
+
+	interface Index {
+		paths: string[];
+		stems: Set<string>;
+		words: Set<string>;
+	}
+
+	function render(features: FeatureId[]): GeneratedProject {
+		return generateProject(
+			{
+				projectName: 'MyProject',
+				features: resolveFeatures(new Set([...features, 'claude', 'claude-skills'] as FeatureId[])),
+				featureOptions: allOptions
+			},
+			source
+		);
+	}
+
+	function index(project: GeneratedProject): Index {
+		const paths = [...project.files, ...project.binaryFiles].map((f) => f.path);
+		const stems = new Set(paths.map((p) => (p.split('/').pop() ?? '').replace(/\..*$/, '')));
+		const words = new Set<string>();
+		for (const file of project.files) {
+			if (!SOURCE_RE.test(file.path)) continue;
+			for (const word of file.content.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []) words.add(word);
+		}
+		return { paths, stems, words };
+	}
+
+	function hasPath(idx: Index, ref: string): boolean {
+		const path = ref.replace(/^\$lib\//, 'src/frontend/src/lib/').replace(/\/$/, '');
+		return idx.paths.some(
+			(p) =>
+				p === path || p.startsWith(`${path}/`) || p.endsWith(`/${path}`) || p.includes(`/${path}/`)
+		);
+	}
+
+	function missingReferences(content: string, full: Index, idx: Index): string[] {
+		const missing = new Set<string>();
+		for (const [lineIndex, line] of content.split('\n').entries()) {
+			for (const match of line.matchAll(/`([^`]+)`/g)) {
+				const code = match[1] ?? '';
+				for (const part of code.split(/[\s,()]+/)) {
+					const looksLikePath =
+						/^[\w$.{}[\]()-]+(\/[\w$.{}[\]()*-]*)+$/.test(part) ||
+						/\.(cs|ts|md|svelte|json|ya?ml|sh|ps1|csproj)$/.test(part);
+					if (!looksLikePath || /[{*]/.test(part)) continue;
+					if (hasPath(full, part) && !hasPath(idx, part)) missing.add(`${lineIndex + 1}: ${part}`);
+				}
+				for (const word of code.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []) {
+					if (word.length < 6 || !/[A-Z]/.test(word) || FRAMEWORK_NAMES.has(word)) continue;
+					const absent = full.stems.has(word)
+						? !idx.stems.has(word)
+						: full.words.has(word) && !idx.words.has(word);
+					if (absent) missing.add(`${lineIndex + 1}: ${word}`);
+				}
+			}
+		}
+		return [...missing];
+	}
+
+	const everything = featureDefinitions.map((f) => f.id);
+	const optionalIds = featureDefinitions.filter((f) => !f.required).map((f) => f.id);
+	const matrix: Combo[] = [
+		...presets.flatMap((preset) => [
+			{ name: `preset ${preset.id}`, features: preset.features },
+			{
+				name: `preset ${preset.id} + frontend`,
+				features: [...preset.features, 'frontend' as FeatureId]
+			}
+		]),
+		...optionalIds.map((id) => ({ name: `core + ${id}`, features: ['core', id] as FeatureId[] })),
+		...optionalIds.map((id) => {
+			const removed = new Set([id, ...getCascadeRemovals(id, new Set(everything))]);
+			return {
+				name: `everything minus ${id}`,
+				features: everything.filter((f) => !removed.has(f))
+			};
+		}),
+		{ name: 'auth + jobs', features: ['core', 'auth', 'jobs'] },
+		{ name: 'auth + audit', features: ['core', 'auth', 'audit'] },
+		{ name: 'jobs + audit', features: ['core', 'jobs', 'audit'] },
+		{ name: 'jobs + frontend', features: ['core', 'jobs', 'frontend'] },
+		{ name: 'audit + frontend', features: ['core', 'audit', 'frontend'] },
+		{ name: 'auth + frontend', features: ['core', 'auth', 'frontend'] }
+	];
+
+	let full: Index;
+	beforeAll(() => {
+		full = index(render(everything));
+	});
+
+	it.each(matrix)('$name names only what it ships', ({ features }) => {
+		const project = render(features);
+		const filemap = project.files.find((f) => f.path === 'FILEMAP.md');
+		expect(filemap).toBeDefined();
+		expect(missingReferences(filemap?.content ?? '', full, index(project))).toEqual([]);
 	});
 });
