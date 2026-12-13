@@ -118,14 +118,15 @@ function normalize(content: Buffer, path: string): Buffer {
 	return Buffer.from(content.toString('utf-8').replace(SECRET_RE, '$1<secret>$2'), 'utf-8');
 }
 
-const scratch = mkdtempSync(join(tmpdir(), 'netrock-parity-'));
+let scratchDir: string | undefined;
+const scratch = (): string => (scratchDir ??= mkdtempSync(join(tmpdir(), 'netrock-parity-')));
 function showDiff(path: string, ours: Buffer): void {
 	if (values.quiet) return;
-	const ourPath = join(scratch, 'generated', path);
+	const ourPath = join(scratch(), 'generated', path);
 	mkdirSync(dirname(ourPath), { recursive: true });
 	writeFileSync(ourPath, ours);
 	const refPath = join(referenceDir, path);
-	const tmpRef = join(scratch, 'reference', path);
+	const tmpRef = join(scratch(), 'reference', path);
 	mkdirSync(dirname(tmpRef), { recursive: true });
 	writeFileSync(tmpRef, normalize(readFileSync(refPath), path));
 	const out = spawnSync(
@@ -242,5 +243,5 @@ if (onlyFiles) {
 		console.log(`  intended: ${entry.side} only ${entry.path} - ${entry.reason}`);
 }
 
-rmSync(scratch, { recursive: true, force: true });
+if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
 process.exit(unintended === 0 ? 0 : 1);
