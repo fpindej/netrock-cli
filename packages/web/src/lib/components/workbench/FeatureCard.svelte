@@ -41,8 +41,14 @@
 
 	let expanded = $state(false);
 	let id = $derived(`feature-${feature.id}`);
+	/** The name labels the checkbox; everything else on the card describes it. */
 	let describedBy = $derived(
-		[`${id}-desc`, status === 'auto' || status === 'required' ? `${id}-status` : '']
+		[
+			`${id}-desc`,
+			requires.length > 0 ? `${id}-requires` : '',
+			status === 'off' && delta > 0 ? `${id}-delta` : '',
+			status === 'auto' || status === 'required' ? `${id}-status` : ''
+		]
 			.filter(Boolean)
 			.join(' ')
 	);
@@ -58,6 +64,7 @@
 			type="checkbox"
 			class="sr-only"
 			checked={status !== 'off'}
+			aria-labelledby="{id}-name"
 			aria-disabled={status === 'required' ? 'true' : undefined}
 			aria-describedby={describedBy}
 			onclick={(event) => {
@@ -81,11 +88,14 @@
 		</span>
 		<span class="min-w-0 flex-1">
 			<span class="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-				<span class="text-text min-w-0 text-[0.9375rem] font-semibold">{feature.name}</span>
+				<span id="{id}-name" class="text-text min-w-0 text-[0.9375rem] font-semibold"
+					>{feature.name}</span
+				>
 				{#if status === 'on' || status === 'auto'}
 					<span class="badge-on text-accent-text shrink-0 font-mono text-xs sm:mt-0.5">On</span>
 				{:else if status === 'off' && delta > 0}
 					<span
+						id="{id}-delta"
 						class="text-text-muted shrink-0 font-mono text-xs whitespace-nowrap tabular-nums sm:mt-0.5"
 						>about +{delta} files</span
 					>
@@ -95,7 +105,9 @@
 				{feature.description}
 			</span>
 			{#if requires.length > 0}
-				<span class="text-text-muted mt-1 block text-caption">Requires {requires.join(', ')}</span>
+				<span id="{id}-requires" class="text-text-muted mt-1 block text-caption"
+						>Requires {requires.join(', ')}</span
+					>
 			{/if}
 			{#if status === 'auto'}
 				<span id="{id}-status" class="text-accent-text mt-1 flex items-center gap-1.5 text-caption">
@@ -103,10 +115,10 @@
 					Added because {autoReason} needs it
 				</span>
 			{:else if status === 'required'}
-				<span class="text-text-muted mt-1 flex items-center gap-1.5 text-caption">
+				<span id="{id}-status" class="text-text-muted mt-1 flex items-center gap-1.5 text-caption">
 					<Icon name="lock" />
 					Always included
-					<span id="{id}-status" class="sr-only">Every project needs this.</span>
+					<span class="sr-only">Every project needs this.</span>
 				</span>
 			{/if}
 		</span>
