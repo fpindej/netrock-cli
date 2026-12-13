@@ -309,3 +309,33 @@ test.describe('sticky chrome', () => {
 		await expect(page.getByRole('button', { name: 'Download my-app.zip' })).toHaveCount(1);
 	});
 });
+
+test.describe('last change', () => {
+	test.use({ viewport: { width: 1280, height: 900 } });
+
+	test('names a single toggle with exact counts, and undo restores it', async ({ page }) => {
+		await page.goto('/');
+		await hydrated(page);
+		await expect(page.getByRole('table', { name: 'Files per layer' })).toBeVisible({
+			timeout: 15000
+		});
+		await page.locator('label[for="feature-2fa"]').click();
+		await expect(page.getByText('+31 / -0 files: Two-factor authentication on')).toBeVisible();
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(page.getByText('Undone.')).toBeVisible();
+		await expect(page.locator('#feature-2fa')).not.toBeChecked();
+	});
+
+	test('two quick toggles are counted together and both named', async ({ page }) => {
+		await page.goto('/');
+		await hydrated(page);
+		await expect(page.getByRole('table', { name: 'Files per layer' })).toBeVisible({
+			timeout: 15000
+		});
+		await page.locator('label[for="feature-2fa"]').click();
+		await page.locator('label[for="feature-captcha"]').click();
+		await expect(
+			page.getByText(/^\+\d+ \/ -0 files: Two-factor authentication on, Captcha \(Turnstile\) on$/)
+		).toBeVisible();
+	});
+});
