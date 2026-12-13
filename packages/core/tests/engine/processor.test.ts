@@ -160,4 +160,17 @@ describe('processTemplate', () => {
 		].join('\n');
 		expect(processTemplate(input, enabled)).toBe('c');
 	});
+
+	it('requires every term of a + joined tag', () => {
+		const input = [
+			'<!-- @feature auth+audit -->',
+			'both',
+			'<!-- @end -->',
+			'<!-- @feature auth+jobs -->',
+			'not both',
+			'<!-- @end -->',
+			'a<!-- @feature auth+!jobs --> no jobs<!-- @end -->'
+		].join('\n');
+		expect(processTemplate(input, enabled)).toBe(['both', 'a no jobs'].join('\n'));
+	});
 });

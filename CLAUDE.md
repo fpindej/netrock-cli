@@ -26,6 +26,7 @@ templates/      846 template files - the .NET project skeleton with @feature con
 - `@feature <id>` / `@end` comment markers gate content by feature
 - Supports `//`, `#`, `<!-- -->` comment styles
 - Negation: `@feature !id` includes content when feature is disabled
+- Conjunction: `@feature a+!b` includes content only when every term holds
 - Inline spans for one clause of a long line (Markdown table rows): `<!-- @feature id -->text<!-- @end -->` on a single line, no nesting; put the clause's separator inside the span
 - Files marked `templated: true` in manifests get marker processing
 - Files that become empty after processing are excluded from output

@@ -33,6 +33,7 @@ const INLINE_SPAN = /<!--\s*@feature\s+(\S+?)\s*-->([\s\S]*?)<!--\s*@end\s*-->/g
  *
  * Tags can be plain feature IDs (`auth`, `oauth`) or colon-qualified option
  * selectors (`oauth:google`). Both use the same `@feature` / `@end` syntax.
+ * Terms joined by `+` (`admin+frontend`, `jobs+!auth`) must all hold.
  *
  * @param content - The raw template file content
  * @param enabledTags - Feature IDs and option qualifiers (e.g., `oauth:google`)
@@ -70,10 +71,13 @@ export function processTemplate(content: string, enabledTags: Set<string>): stri
 	return output.join('\n');
 }
 
+/** A tag is one term (`auth`, `!jobs`) or several joined by `+`, all of which must hold. */
 function isTagIncluded(rawTag: string, enabledTags: Set<string>): boolean {
-	const negated = rawTag.startsWith('!');
-	const isEnabled = enabledTags.has(negated ? rawTag.slice(1) : rawTag);
-	return negated ? !isEnabled : isEnabled;
+	return rawTag.split('+').every((term) => {
+		const negated = term.startsWith('!');
+		const isEnabled = enabledTags.has(negated ? term.slice(1) : term);
+		return negated ? !isEnabled : isEnabled;
+	});
 }
 
 function processInlineSpans(line: string, enabledTags: Set<string>): string {
