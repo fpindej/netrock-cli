@@ -64,7 +64,7 @@
 
 		<h2 class="mt-10 text-h2 text-text">Where it is going</h2>
 		<p class="mt-4">
-			netrock follows NETrock releases. Each generator version names the NETrock release it tracks,
+			netrock follows NETrock releases. Since 0.11.0 each generator version names the release it tracks,
 			and the changelog lists what changed in generated projects. Today it offers
 			<span class="tabular-nums">{stats.featureCount}</span> features with a dependency graph that
 			resolves for you. If something is broken,

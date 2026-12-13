@@ -86,7 +86,7 @@ export const faqGroups: FaqGroup[] = [
 			),
 			entry(
 				'How do I get updates from newer NETrock releases?',
-				'There is no runtime dependency to update. Read the NETrock release notes and port what you want; the changelog shows which NETrock release each generator version tracks.'
+				'There is no runtime dependency to update. Read the NETrock release notes and port what you want; since 0.11.0 the changelog names the NETrock release each generator version tracks.'
 			),
 			entry(
 				'How is this different from ABP?',

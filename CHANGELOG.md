@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [0.12.0] - 2026-12-13
 
+Tracks NETrock 1.6.1
+
 ### Added
 
 - Redesigned netrock.dev: a single-page workbench replaces the step wizard. Name, base port, preset and features sit side by side with a live file count, a browsable file preview, notes on what your selection leaves out, and next steps after download
@@ -19,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Self-hosted font and no third-party requests
 
 ## [0.11.0] - 2026-12-13
+
+Tracks NETrock 1.6.1
 
 ### Added
 
