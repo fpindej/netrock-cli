@@ -264,12 +264,12 @@ function malformed(content: string): string[] {
 	for (const [i, line] of lines.entries()) {
 		const n = i + 1;
 		const prev = lines[i - 1] ?? '';
+		if (line.includes('@feature') || /<!--\s*@end/.test(line))
+			problems.push(`${n}: leftover marker`);
 		if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
 		if (fenced || /^\s*(```|~~~)/.test(line)) continue;
 		const nextIndex = lines.findIndex((l, j) => j > i && l.trim() !== '');
 		const next = nextIndex < 0 ? '' : (lines[nextIndex] ?? '');
-		if (line.includes('@feature') || /<!--\s*@end/.test(line))
-			problems.push(`${n}: leftover marker`);
 		if (line.trim() === '' && i > 0 && prev.trim() === '') problems.push(`${n}: double blank line`);
 		if (isHeading(line)) {
 			if (i > 0 && prev.trim() !== '' && !/^(---|<\/?details>?|<summary>)/.test(prev))
@@ -296,6 +296,72 @@ function malformed(content: string): string[] {
 		} else header = undefined;
 	}
 	return problems;
+}
+
+/** GitHub's heading anchor: lowercased, punctuation dropped, spaces to hyphens. */
+function slug(heading: string): string {
+	return heading
+		.trim()
+		.toLowerCase()
+		.replace(/<[^>]+>/g, '')
+		.replace(/[^\p{L}\p{N}\s_-]/gu, '')
+		.replace(/\s/g, '-');
+}
+
+/** Heading texts of each Markdown file, plus the `<summary>` labels of collapsed sections. */
+function headingsOf(project: GeneratedProject): Map<string, string[]> {
+	const headings = new Map<string, string[]>();
+	for (const file of project.files) {
+		if (!file.path.endsWith('.md')) continue;
+		let fenced = false;
+		const list: string[] = [];
+		for (const line of file.content.split('\n')) {
+			if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+			if (fenced) continue;
+			const text = /^#{1,6}\s+(.+)$/.exec(line)?.[1] ?? /<summary>(.+)<\/summary>/.exec(line)?.[1];
+			if (text) list.push(text.replace(/`/g, ''));
+		}
+		headings.set(file.path, list);
+	}
+	return headings;
+}
+
+/**
+ * Anchored links (`docs/x.md#section`, `#section`) must point at a heading the
+ * render ships. Named sections (`` `docs/x.md` (Section, Other Section) ``) are
+ * checked part by part, for each part that names a heading of the all-features render.
+ */
+function brokenSections(
+	file: { path: string; content: string },
+	headings: Map<string, string[]>,
+	fullHeadings: Map<string, string[]>
+) {
+	const broken: string[] = [];
+	const dir = posix.dirname(file.path);
+	const has = (map: Map<string, string[]>, target: string, test: (h: string) => boolean) =>
+		(map.get(target) ?? []).some(test);
+	for (const [i, line] of file.content.split('\n').entries()) {
+		for (const match of line.matchAll(/\]\(<?([^)\s#>]*)#([^)\s>]+)>?\)/g)) {
+			const target = match[1] ? posix.normalize(posix.join(dir, match[1])) : file.path;
+			const anchor = decodeURIComponent(match[2] ?? '');
+			if (!target.endsWith('.md') || !headings.has(target)) continue;
+			// GitHub numbers repeated headings (`-1`, `-2`); compare without that suffix
+			const base = anchor.replace(/-\d+$/, '');
+			if (!has(headings, target, (h) => slug(h) === anchor || slug(h) === base))
+				broken.push(`${i + 1}: #${anchor} in ${target}`);
+		}
+		for (const match of line.matchAll(/`((?:docs\/)?[\w./-]+\.md)` \(([A-Z][^()]*?)\)/g)) {
+			const target = match[1] ?? '';
+			if (!headings.has(target)) continue;
+			for (const part of (match[2] ?? '').split(/,\s*/)) {
+				// A named section is a heading or the start of one (`Tests` for `Tests (Upgrade)`)
+				const names = (h: string) => h.toLowerCase().startsWith(part.toLowerCase());
+				if (has(fullHeadings, target, names) && !has(headings, target, names))
+					broken.push(`${i + 1}: ${target} (${part})`);
+			}
+		}
+	}
+	return broken;
 }
 
 const everything = featureDefinitions.map((f) => f.id);
@@ -346,8 +412,11 @@ for (const combo of base) {
 
 describe('doc and Claude file references', () => {
 	let full: Index;
+	let fullHeadings: Map<string, string[]>;
 	beforeAll(() => {
-		full = index(render(everything));
+		const project = render(everything);
+		full = index(project);
+		fullHeadings = headingsOf(project);
 	});
 
 	it('every allowlisted framework name is declared by a project file', () => {
@@ -365,6 +434,15 @@ describe('doc and Claude file references', () => {
 			.files.filter((f) => DOC_RE.test(f.path) && f.path.endsWith('.md'))
 			.flatMap((f) => malformed(f.content).map((m) => `${f.path}:${m}`));
 		expect(problems).toEqual([]);
+	});
+
+	it.each(matrix)('$name links only to sections it ships', ({ features }) => {
+		const project = render(features);
+		const headings = headingsOf(project);
+		const broken = project.files
+			.filter((f) => DOC_RE.test(f.path) && f.path.endsWith('.md'))
+			.flatMap((f) => brokenSections(f, headings, fullHeadings).map((m) => `${f.path}:${m}`));
+		expect(broken).toEqual([]);
 	});
 
 	it.each(matrix)('$name names only what it ships', ({ features }) => {
