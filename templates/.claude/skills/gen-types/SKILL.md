@@ -1,34 +1,31 @@
 <!-- @feature frontend -->
 ---
-description: Regenerate frontend API types from the backend OpenAPI spec
+description: Regenerate src/frontend/src/lib/api/v1.d.ts from the backend OpenAPI document. Use after any backend change that reaches the spec (endpoint, route, DTO field, nullability, enum, status code, XML doc on a DTO or endpoint), or when v1.d.ts looks stale against the backend.
 user-invocable: true
 ---
 
-Regenerates frontend API types from the backend OpenAPI spec.
+`v1.d.ts` is generated. Never hand-edit it: when generation fails, fix the cause; if you cannot, stop and report the blocker instead of writing types by hand.
 
 ## Steps
 
-1. Try generating types:
+1. Run `bash .claude/skills/gen-types/scripts/generate.sh` from the repo root. It needs no running API, database or Docker, and works in the un-initialized template and in derived projects (requires `pnpm install` in `src/frontend`).
+2. Read `git diff -- src/frontend/src/lib/api/v1.d.ts`. Renamed or removed schemas, fields, enum values or operations are breaking (see CLAUDE.md Breaking Changes: update every consumer in the same PR, note it in the commit body); added ones are safe.
+3. Update the schema aliases in `src/frontend/src/lib/types/index.ts` when a referenced schema was renamed, removed or newly needs an alias.
+4. `cd src/frontend && pnpm run check`. Errors here are consumers of a changed contract; fix them, not the types.
+5. Commit `v1.d.ts` in the same commit as the backend change that caused it.
 
-   ```bash
-   cd src/frontend && pnpm run api:generate
-   ```
+## How it works
 
-2. **If generation fails** (backend not running, generator broken, any reason): don't loop retrying or wait for startup. If you can see the API definition clearly from the backend code (DTOs, controllers, response types), edit `src/frontend/src/lib/api/v1.d.ts` manually to match. Add a comment at the top of the commit message: `Note: v1.d.ts was manually edited - regenerate with pnpm run api:generate to verify.`
+- `generate.sh` runs the skip-by-default test `src/backend/tests/*.Api.Tests/OpenApi/OpenApiDocumentExportTests.cs` with `OPENAPI_EXPORT_PATH` set. The test boots the API through `CustomWebApplicationFactory` (Testing environment, InMemory database, mocked services), GETs `/openapi/v1.json` and writes it to that path. The script then runs `openapi-typescript` and `prettier` on it with the same options as `pnpm run api:generate`.
+- `/openapi/v1.json` is mapped whenever the environment is not Production (`Program.cs`, `UseOpenApiDocumentation`), and the transformers in `WebApi/Features/OpenApi/Transformers` read no configuration, so the export produces a `v1.d.ts` identical to one generated from a live Development API. If you add environment- or config-dependent OpenAPI behaviour (a transformer reading options, an endpoint mapped only in Development), the export no longer matches a live API: keep the export test host in step or compare against `pnpm run api:generate`.
+<!-- @feature admin -->
+- XML doc text on DTOs and endpoints reaches the spec, so a doc-only change (for example the `Rank` docs or `ListUsersRequest.search`, see FILEMAP.md) also changes `v1.d.ts`.
+<!-- @end -->
+<!-- @feature !admin -->
+- XML doc text on DTOs and endpoints reaches the spec, so a doc-only change also changes `v1.d.ts`.
+<!-- @end -->
 
-3. Check what changed - look for renamed/removed schemas (breaking) vs added schemas (safe)
+## Live API alternative (derived projects only)
 
-4. Update type aliases in `src/frontend/src/lib/types/index.ts` if schemas changed
-
-5. Fix type errors:
-
-   ```bash
-   cd src/frontend && pnpm run check
-   ```
-
-   If errors: the backend made a breaking API change - fix all frontend consumers
-
-6. Format: `cd src/frontend && pnpm run format`
-
-7. Commit `v1.d.ts` with the backend changes that caused the regeneration
+`pnpm run api:generate` in `src/frontend` fetches `http://localhost:{INIT_API_PORT}/openapi/v1.json` from a running API. init.sh/init.ps1 substitute the port (`API_PORT` = base port + 2, default 13002). In the template the placeholder makes the URL invalid and there is no runnable stack, so use the script.
 <!-- @end -->
