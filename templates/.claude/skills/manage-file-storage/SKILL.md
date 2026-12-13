@@ -49,7 +49,7 @@ Traps in `src/backend/MyProject.Infrastructure/Features/FileStorage/Extensions/S
 <!-- @end -->
 <!-- @feature avatars -->
 
-**`HasAvatar`:** this is a schema change and a breaking API change. It lives on `ApplicationUser` (`Infrastructure/Features/Authentication/Models/ApplicationUser.cs`) and flows through `UserOutput`, `AdminUserOutput`, `UserResponse`, `AdminUserResponse`, `UserMapper`, `AdminMapper`, `UserService` and `AdminService`.
+**`HasAvatar`:** this is a schema change and a breaking API change. It lives on `ApplicationUser` (`Infrastructure/Features/Authentication/Models/ApplicationUser.cs`) and flows through `UserOutput`<!-- @feature admin -->, `AdminUserOutput`<!-- @end -->, `UserResponse`<!-- @feature admin -->, `AdminUserResponse`<!-- @end -->, `UserMapper`<!-- @feature admin -->, `AdminMapper`, `UserService` and `AdminService`<!-- @end --><!-- @feature !admin --> and `UserService`<!-- @end -->.
 <!-- @feature frontend -->
 - Regenerate the frontend types with /gen-types (`.claude/skills/gen-types/SKILL.md`) and note the change in the commit body.
 <!-- @end -->
@@ -79,7 +79,7 @@ Traps in `src/backend/MyProject.Infrastructure/Features/FileStorage/Extensions/S
 <!-- @end -->
 <!-- @end -->
 <!-- @feature avatars -->
-**Tests:** `UsersControllerTests`, `ImageProcessingServiceTests`, `FileStorageOptionsValidationTests`, the `HasAvatar` fields in `ResponseContracts`, `AdminMapperPiiTests`, `UserServiceTests` and `AdminServiceTests`.
+**Tests:** `UsersControllerTests`, `ImageProcessingServiceTests`, `FileStorageOptionsValidationTests`, the `HasAvatar` fields in `ResponseContracts`<!-- @feature admin -->, `AdminMapperPiiTests`, `UserServiceTests` and `AdminServiceTests`<!-- @end --><!-- @feature !admin --> and `UserServiceTests`<!-- @end -->.
 <!-- @end -->
 <!-- @feature !avatars -->
 **Tests:** `FileStorageOptionsValidationTests`.
