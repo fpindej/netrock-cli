@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Header from '#lib/components/Header.svelte';
 
 	const questions = [
 		{ q: 'What do I actually get?', a: 'A .NET 10 solution with Clean Architecture, PostgreSQL, and Aspire orchestration. You pick the features, it wires everything together. Builds and tests pass right away.' },
@@ -23,9 +22,8 @@
 	<meta property="og:url" content="https://netrock.dev/faq" />
 </svelte:head>
 
-<Header />
 
-<main class="mx-auto max-w-2xl px-4 pt-28 pb-20 sm:pt-32">
+<div class="mx-auto max-w-2xl px-4 pt-12 pb-20 sm:pt-16">
 	<h1 class="font-mono text-2xl font-bold text-text-primary sm:text-3xl">FAQ</h1>
 	<p class="mt-2 text-sm text-text-secondary">
 		Questions from the community. Can't find yours?
@@ -62,4 +60,4 @@
 			</details>
 		{/each}
 	</div>
-</main>
+</div>

@@ -38,6 +38,10 @@ export default defineConfig({
 		netrockChangelog(),
 		netrockTemplates({ templatesDir }),
 		netrockStats({ templatesDir, siteVersion: pkg.version }),
-		sveltekit({ adapter: adapter({ fallback: '404.html' }) })
+		sveltekit({
+			adapter: adapter(),
+			// nginx serves 404.html at any missing path, so asset URLs must be root-relative
+			paths: { relative: false }
+		})
 	]
 });

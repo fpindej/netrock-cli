@@ -85,6 +85,8 @@ export class EngineState {
 	requestList(config: PlainConfig): void {
 		this.#queuedList = config;
 		this.listPending = true;
+		// Replies to anything posted before this call are stale from now on
+		this.#latestListId = 0;
 		if (this.status !== 'ready') return;
 		clearTimeout(this.#listTimer);
 		this.#listTimer = setTimeout(() => {

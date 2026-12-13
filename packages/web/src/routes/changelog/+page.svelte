@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Header from '#lib/components/Header.svelte';
 	import changelog from 'virtual:changelog';
 
 	interface Release {
@@ -69,9 +68,8 @@
 	<meta property="og:url" content="https://netrock.dev/changelog" />
 </svelte:head>
 
-<Header />
 
-<main class="mx-auto max-w-2xl px-4 pt-28 pb-20 sm:pt-32">
+<div class="mx-auto max-w-2xl px-4 pt-12 pb-20 sm:pt-16">
 	<article class="text-sm leading-relaxed text-text-secondary sm:text-base sm:leading-relaxed">
 		<div>
 			<h1 class="font-mono text-2xl font-bold text-text-primary sm:text-3xl">Changelog</h1>
@@ -138,4 +136,4 @@
 			</a>
 		</div>
 	</article>
-</main>
+</div>
