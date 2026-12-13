@@ -368,7 +368,9 @@ src/backend/MyProject.{Layer}/
                    Authorization/RequirePermissionAttribute.cs (+ handler, provider, requirement)
                    Authorization/ProblemDetailsAuthorizationHandler.cs
 <!-- @end -->
+<!-- @feature auth+jobs -->
                    Routing/{Name}RouteConstraint.cs
+<!-- @end -->
                    Shared/RateLimitPolicies.cs, ProblemFactory.cs
                    Features/OpenApi/Transformers/{Name}SchemaTransformer.cs
                    Program.cs
@@ -384,6 +386,12 @@ src/frontend/src/
   lib/components/ui/{component}/  (shadcn - generated)
   lib/state/        {feature}.svelte.ts
 <!-- @feature auth -->
+  lib/types/        index.ts (type aliases)
+<!-- @end -->
+<!-- @feature !auth+jobs -->
+  lib/types/        index.ts (type aliases)
+<!-- @end -->
+<!-- @feature !auth+!jobs+audit -->
   lib/types/        index.ts (type aliases)
 <!-- @end -->
   lib/utils/        ui.ts (cn())<!-- @feature auth -->, permissions.ts<!-- @end --><!-- @feature audit -->, audit.ts<!-- @end -->, platform.ts<!-- @feature admin -->, roles.ts, role-ladder.ts, role-placement.ts, role-drag.ts, role-position.ts, role-assignment.ts<!-- @end --><!-- @feature jobs -->, jobs.ts<!-- @end -->, form-draft.ts
@@ -402,7 +410,9 @@ src/frontend/src/
 ```
 src/backend/MyProject.Infrastructure/Features/Jobs/
   IRecurringJobDefinition.cs                          Interface for recurring jobs
+<!-- @feature auth -->
   RecurringJobs/{JobName}Job.cs                       Recurring job implementations
+<!-- @end -->
   Examples/ExampleFireAndForgetJob.cs                 Example one-time job (removable)
 <!-- @feature email -->
 src/backend/MyProject.Infrastructure/Features/Email/Jobs/
