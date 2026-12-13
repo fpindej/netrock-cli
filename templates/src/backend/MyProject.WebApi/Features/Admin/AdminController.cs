@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MyProject.Application.Features.Admin;
-using MyProject.Application.Features.Audit;
 using MyProject.Application.Identity;
 using MyProject.Application.Identity.Constants;
 using MyProject.WebApi.Authorization;
@@ -14,6 +13,7 @@ using MyProject.WebApi.Features.Admin.Dtos.DisableTwoFactor;
 // @end
 using MyProject.WebApi.Features.Admin.Dtos.ListUsers;
 using MyProject.WebApi.Features.Admin.Dtos.SetPermissions;
+using MyProject.WebApi.Features.Admin.Dtos.SetRolePosition;
 using MyProject.WebApi.Features.Admin.Dtos.UpdateRole;
 using MyProject.WebApi.Features.Audit;
 using MyProject.WebApi.Features.Audit.Dtos.ListAuditEvents;
@@ -27,7 +27,7 @@ namespace MyProject.WebApi.Features.Admin;
 /// Role hierarchy and self-action protection are enforced at the service layer.
 /// </summary>
 [Tags("Admin")]
-public class AdminController(IAdminService adminService, IRoleManagementService roleManagementService, IAuditService auditService, IUserContext userContext) : ApiController
+public class AdminController(IAdminService adminService, IRoleManagementService roleManagementService, IUserContext userContext) : ApiController
 {
     /// <summary>
     /// Gets a paginated list of all users, optionally filtered by a search term.
@@ -48,12 +48,14 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
         [FromQuery] ListUsersRequest request,
         CancellationToken cancellationToken)
     {
+        var canViewPii = userContext.HasPermission(AppPermissions.Users.ViewPii);
+
         var result = await adminService.GetUsersAsync(
-            request.PageNumber, request.PageSize, request.Search, cancellationToken);
+            request.PageNumber, request.PageSize, canViewPii, request.Search, cancellationToken);
 
         var response = result.ToResponse();
 
-        if (!userContext.HasPermission(AppPermissions.Users.ViewPii))
+        if (!canViewPii)
         {
             response = response.WithMaskedPii(userContext.AuthenticatedUserId);
         }
@@ -93,6 +95,41 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
         }
 
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Gets what the caller may do with a user's roles and account: how their ranks compare
+    /// (<c>relation</c>), the roles the user holds with whether the caller may remove each
+    /// (<c>currentRoles</c>), the roles the caller may assign with why not (<c>assignableRoles</c>, only
+    /// for callers holding users.assign_roles) and the account flags (<c>canManage</c>,
+    /// <c>canAssignRoles</c>, <c>canManageTwoFactor</c>, <c>canViewAuditTrail</c>). Computed by the same
+    /// rules the user endpoints enforce. Roles are ordered by rank, highest first, then by name
+    /// (ordinal). Not cached: it reflects role changes on the next request.
+    /// </summary>
+    /// <param name="id">The user ID</param>
+    /// <returns>The caller's authority over the user's roles</returns>
+    /// <response code="200">Returns the role assignment</response>
+    /// <response code="401">If the user is not authenticated</response>
+    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="404">If the user was not found</response>
+    [HttpGet("users/{id:guid}/role-assignment")]
+    [RequirePermission(AppPermissions.Users.View)]
+    [ProducesResponseType(typeof(UserRoleAssignmentResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserRoleAssignmentResponse>> GetUserRoleAssignment(Guid id,
+        CancellationToken cancellationToken)
+    {
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await adminService.GetUserRoleAssignmentAsync(callerUserId, id, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return ProblemFactory.Create(result.Error, result.ErrorType);
+        }
+
+        return Ok(result.Value.ToResponse());
     }
 
     /// <summary>
@@ -401,7 +438,10 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     }
 
     /// <summary>
-    /// Gets all roles with user counts.
+    /// Gets all roles with user counts, scope, the permissions each role effectively grants and what
+    /// the caller may do with each (<c>canManage</c>, <c>canEditDescription</c>, <c>heldByCaller</c>,
+    /// <c>lockReason</c>, <c>missingPermissions</c>, the same values as the role detail). Ordered by
+    /// rank, highest first, then by name (ordinal).
     /// </summary>
     /// <returns>A list of roles with the number of users in each</returns>
     /// <response code="200">Returns the list of roles</response>
@@ -415,13 +455,41 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     public async Task<ActionResult<IReadOnlyList<AdminRoleResponse>>> ListRoles(
         CancellationToken cancellationToken)
     {
-        var roles = await adminService.GetRolesAsync(cancellationToken);
+        var callerUserId = userContext.AuthenticatedUserId;
+        var roles = await adminService.GetRolesAsync(callerUserId, cancellationToken);
 
         return Ok(roles.Select(r => r.ToResponse()).ToList());
     }
 
     /// <summary>
-    /// Gets detailed information about a single role, including its permissions and user count.
+    /// Gets the caller's own authority over roles: their rank, the roles they hold at that rank,
+    /// whether they hold roles.manage, the ranks they may give a new role and the tenant rank ceiling.
+    /// Not cached: it reflects role changes on the next request.
+    /// </summary>
+    /// <returns>The caller's role authority</returns>
+    /// <response code="200">Returns the caller's role authority</response>
+    /// <response code="401">If the user is not authenticated</response>
+    /// <response code="403">If the user does not have the required permission</response>
+    [HttpGet("roles/authority")]
+    [RequirePermission(AppPermissions.Roles.View)]
+    [ProducesResponseType(typeof(CallerRoleAuthorityResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<CallerRoleAuthorityResponse>> GetRoleAuthority(
+        CancellationToken cancellationToken)
+    {
+        var callerUserId = userContext.AuthenticatedUserId;
+        var authority = await roleManagementService.GetCallerAuthorityAsync(callerUserId, cancellationToken);
+
+        return Ok(authority.ToResponse());
+    }
+
+    /// <summary>
+    /// Gets detailed information about a single role, including its permissions, user count, whether
+    /// the caller may manage it (<c>canManage</c>, <c>canEditDescription</c>) and why not
+    /// (<c>lockReason</c>, <c>missingPermissions</c>), the ranks the caller may set
+    /// (<c>rankRange</c>, <c>hasUnverifiedHolders</c>) and the permissions they may grant
+    /// (<c>grantablePermissions</c>).
     /// </summary>
     /// <param name="id">The role ID</param>
     /// <returns>The role details with permissions</returns>
@@ -437,7 +505,8 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RoleDetailResponse>> GetRole(Guid id, CancellationToken cancellationToken)
     {
-        var result = await roleManagementService.GetRoleDetailAsync(id, cancellationToken);
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.GetRoleDetailAsync(id, callerUserId, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -448,12 +517,95 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     }
 
     /// <summary>
-    /// Creates a new custom role.
+    /// Lists the places the caller could move a role to, highest first, relative to the other roles
+    /// (Above the top level, SameAs and Below each level, NoAuthority last), each with
+    /// <c>canPlace</c>, the first <c>lockReason</c>, <c>isCurrent</c> and how many other roles the move
+    /// would shift to make room (<c>respacedRoleCount</c>). The move endpoint applies the same rule, so
+    /// a place with <c>canPlace</c> true is accepted. Not cached. Empty for a platform role.
     /// </summary>
-    /// <param name="request">The role name and optional description</param>
+    /// <param name="id">The role ID</param>
+    /// <returns>The places the role could be moved to</returns>
+    /// <response code="200">Returns the places</response>
+    /// <response code="401">If the user is not authenticated</response>
+    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="404">If the role was not found</response>
+    [HttpGet("roles/{id:guid}/placements")]
+    [RequirePermission(AppPermissions.Roles.View)]
+    [ProducesResponseType(typeof(RolePlacementsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RolePlacementsResponse>> GetRolePlacements(Guid id,
+        CancellationToken cancellationToken)
+    {
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.GetRolePlacementsAsync(id, callerUserId, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return ProblemFactory.Create(result.Error, result.ErrorType);
+        }
+
+        return Ok(result.Value.ToResponse());
+    }
+
+    /// <summary>
+    /// Moves a custom role relative to another role: onto the anchor's level (SameAs), onto a new
+    /// level directly above or below it, or to rank 0 (NoAuthority). The server picks the rank and,
+    /// when no rank is free there, shifts other roles the caller manages just enough to make room
+    /// without changing their order. A place where the role already is changes nothing (200 with the
+    /// current rank). The same rules as a rank update apply.
+    /// </summary>
+    /// <param name="id">The role ID</param>
+    /// <param name="request">The anchor role and the placement</param>
+    /// <returns>The role's new rank and the roles shifted to make room</returns>
+    /// <response code="200">Role moved (or already at the place)</response>
+    /// <response code="400">If the request is invalid (validation_failed, also when the anchor is the moved role itself), the anchor is not another tenant role (roles_position_anchor_not_found), the role is a system role, the role or the place is at or above the caller's rank, the place is outside the tenant rank range (roles_rank_out_of_range, never reached while every stored tenant rank is valid), the move raises the role while a holder has no verified email, there is no room at the place (roles_position_no_room), or the roles kept changing while the role was being placed (roles_position_conflict: nothing was changed and the request can be retried)</response>
+    /// <response code="401">If the user is not authenticated</response>
+    /// <response code="403">If the user does not have the required permission or does not hold every permission the role grants</response>
+    /// <response code="404">If the role was not found</response>
+    [HttpPut("roles/{id:guid}/position")]
+    [RequirePermission(AppPermissions.Roles.Manage)]
+    [EnableRateLimiting(RateLimitPolicies.AdminMutations)]
+    [ProducesResponseType(typeof(RolePositionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<RolePositionResponse>> SetRolePosition(
+        Guid id,
+        [FromBody] SetRolePositionRequest request,
+        CancellationToken cancellationToken)
+    {
+        // The body validator cannot see the route id, so a role anchored to itself is refused here
+        if (request.AnchorRoleId == id)
+        {
+            ModelState.AddModelError(nameof(SetRolePositionRequest.AnchorRoleId),
+                "The anchor role must be another role than the one being moved.");
+            return ValidationProblem(ModelState);
+        }
+
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.SetRolePositionAsync(id, request.ToInput(), callerUserId,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return ProblemFactory.Create(result.Error, result.ErrorType);
+        }
+
+        return Ok(result.Value.ToResponse());
+    }
+
+    /// <summary>
+    /// Creates a new custom role, optionally ranked. A rank above 0 must be strictly below the
+    /// caller's rank and below every platform role's rank.
+    /// </summary>
+    /// <param name="request">The role name, optional description and optional rank</param>
     /// <returns>The created role's ID</returns>
     /// <response code="201">Role created successfully</response>
-    /// <response code="400">If the role name is taken or validation fails</response>
+    /// <response code="400">If the role name is taken, the rank is not allowed, or validation fails</response>
     /// <response code="401">If the user is not authenticated</response>
     /// <response code="403">If the user does not have the required permission</response>
     [HttpPost("roles")]
@@ -468,7 +620,8 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
         [FromBody] CreateRoleRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await roleManagementService.CreateRoleAsync(request.ToInput(), cancellationToken);
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.CreateRoleAsync(request.ToInput(), callerUserId, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -479,15 +632,18 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     }
 
     /// <summary>
-    /// Updates an existing role's name and/or description. System roles cannot be renamed.
+    /// Updates an existing role's name, description and/or rank. System roles cannot be renamed or
+    /// re-ranked. The caller must rank strictly above the role and hold every permission it grants,
+    /// except for description-only edits of a role the caller holds; a new rank must also be
+    /// strictly below the caller's rank and below every platform role's rank.
     /// </summary>
     /// <param name="id">The role ID</param>
     /// <param name="request">The fields to update</param>
     /// <returns>No content on success</returns>
     /// <response code="204">Role updated successfully</response>
-    /// <response code="400">If the update is invalid (system role rename, name taken, etc.)</response>
+    /// <response code="400">If the update is invalid (system role rename or re-rank, name taken, role or new rank at or above the caller's rank, rank out of range, a raised rank while a user holding the role has no verified email, etc.)</response>
     /// <response code="401">If the user is not authenticated</response>
-    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="403">If the user does not have the required permission or does not hold every permission the role grants</response>
     /// <response code="404">If the role was not found</response>
     [HttpPut("roles/{id:guid}")]
     [RequirePermission(AppPermissions.Roles.Manage)]
@@ -503,7 +659,8 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
         [FromBody] UpdateRoleRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await roleManagementService.UpdateRoleAsync(id, request.ToInput(), cancellationToken);
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.UpdateRoleAsync(id, request.ToInput(), callerUserId, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -515,13 +672,14 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
 
     /// <summary>
     /// Deletes a custom role. System roles and roles with assigned users cannot be deleted.
+    /// The caller must rank strictly above the role and hold every permission it grants.
     /// </summary>
     /// <param name="id">The role ID</param>
     /// <returns>No content on success</returns>
     /// <response code="204">Role deleted successfully</response>
-    /// <response code="400">If the role is a system role or has users assigned</response>
+    /// <response code="400">If the role is a system role, has users assigned, or is at or above the caller's rank</response>
     /// <response code="401">If the user is not authenticated</response>
-    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="403">If the user does not have the required permission or does not hold every permission the role grants</response>
     /// <response code="404">If the role was not found</response>
     [HttpDelete("roles/{id:guid}")]
     [RequirePermission(AppPermissions.Roles.Manage)]
@@ -534,7 +692,8 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> DeleteRole(Guid id, CancellationToken cancellationToken)
     {
-        var result = await roleManagementService.DeleteRoleAsync(id, cancellationToken);
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await roleManagementService.DeleteRoleAsync(id, callerUserId, cancellationToken);
 
         if (!result.IsSuccess)
         {
@@ -546,15 +705,17 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
 
     /// <summary>
     /// Replaces all permissions on a role. Rotates security stamps for affected users.
-    /// Superuser permissions cannot be modified.
+    /// Superuser permissions cannot be modified, and platform permissions (the Platform permission
+    /// groups) cannot be granted to a Tenant role. The caller must rank strictly above the role,
+    /// hold every permission it currently grants, and hold every permission being granted.
     /// </summary>
     /// <param name="id">The role ID</param>
     /// <param name="request">The new set of permissions</param>
     /// <returns>No content on success</returns>
     /// <response code="204">Permissions updated successfully</response>
-    /// <response code="400">If the permissions are invalid or Superuser is targeted</response>
+    /// <response code="400">If the permissions are invalid, a platform permission is requested for a Tenant role, Superuser is targeted, the role is at or above the caller's rank, or the role's users kept changing while the permissions were saved (nothing was changed and the request can be retried)</response>
     /// <response code="401">If the user is not authenticated</response>
-    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="403">If the user does not have the required permission, or does not hold the role's current or requested permissions</response>
     /// <response code="404">If the role was not found</response>
     [HttpPut("roles/{id:guid}/permissions")]
     [RequirePermission(AppPermissions.Roles.Manage)]
@@ -582,7 +743,8 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     }
 
     /// <summary>
-    /// Returns all available permissions grouped by category.
+    /// Returns all available permissions grouped by category, with the scope of each category.
+    /// Permissions of a Platform category can only be granted to a Platform role.
     /// </summary>
     /// <returns>Permission groups</returns>
     /// <response code="200">Returns the permission groups</response>
@@ -600,25 +762,36 @@ public class AdminController(IAdminService adminService, IRoleManagementService 
     }
 
     /// <summary>
-    /// Gets a paginated audit trail for a specific user.
+    /// Gets a paginated audit trail for a specific user. Callers may read their own trail; for
+    /// other users the caller must have a strictly higher role rank than the target.
     /// </summary>
     /// <param name="id">The user ID</param>
     /// <param name="request">Pagination parameters</param>
     /// <returns>A paginated list of audit events for the user</returns>
     /// <response code="200">Returns the audit events</response>
     /// <response code="401">If the user is not authenticated</response>
-    /// <response code="403">If the user does not have the required permission</response>
+    /// <response code="403">If the user does not have the required permission or does not outrank the target user</response>
+    /// <response code="404">If the user was not found</response>
     [HttpGet("users/{id:guid}/audit")]
     [RequirePermission(AppPermissions.Users.View)]
     [ProducesResponseType(typeof(ListAuditEventsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ListAuditEventsResponse>> GetUserAuditTrail(
         Guid id,
         [FromQuery] ListAuditEventsRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await auditService.GetUserAuditEventsAsync(id, request.PageNumber, request.PageSize, cancellationToken);
-        return Ok(result.ToResponse());
+        var callerUserId = userContext.AuthenticatedUserId;
+        var result = await adminService.GetUserAuditTrailAsync(callerUserId, id, request.PageNumber,
+            request.PageSize, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return ProblemFactory.Create(result.Error, result.ErrorType);
+        }
+
+        return Ok(result.Value.ToResponse());
     }
 }

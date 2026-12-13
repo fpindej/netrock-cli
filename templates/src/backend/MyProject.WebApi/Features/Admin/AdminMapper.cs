@@ -1,10 +1,12 @@
 using MyProject.Application.Features.Admin.Dtos;
+using MyProject.Shared;
 using MyProject.WebApi.Features.Admin.Dtos;
 using MyProject.WebApi.Features.Admin.Dtos.AssignRole;
 using MyProject.WebApi.Features.Admin.Dtos.CreateRole;
 using MyProject.WebApi.Features.Admin.Dtos.CreateUser;
 using MyProject.WebApi.Features.Admin.Dtos.ListUsers;
 using MyProject.WebApi.Features.Admin.Dtos.SetPermissions;
+using MyProject.WebApi.Features.Admin.Dtos.SetRolePosition;
 using MyProject.WebApi.Features.Admin.Dtos.UpdateRole;
 
 namespace MyProject.WebApi.Features.Admin;
@@ -57,7 +59,15 @@ internal static class AdminMapper
         Description = output.Description,
         IsSystem = output.IsSystem,
         UserCount = output.UserCount,
-        Permissions = output.Permissions
+        Permissions = output.Permissions,
+        Rank = output.Rank,
+        Scope = output.Scope,
+        GrantsAllPermissions = output.GrantsAllPermissions,
+        CanManage = output.CanManage,
+        CanEditDescription = output.CanEditDescription,
+        HeldByCaller = output.HeldByCaller,
+        LockReason = output.LockReason,
+        MissingPermissions = output.MissingPermissions
     };
 
     /// <summary>
@@ -68,12 +78,12 @@ internal static class AdminMapper
     /// <summary>
     /// Maps a <see cref="CreateRoleRequest"/> to a <see cref="CreateRoleInput"/>.
     /// </summary>
-    public static CreateRoleInput ToInput(this CreateRoleRequest request) => new(request.Name, request.Description);
+    public static CreateRoleInput ToInput(this CreateRoleRequest request) => new(request.Name, request.Description, request.Rank);
 
     /// <summary>
     /// Maps an <see cref="UpdateRoleRequest"/> to an <see cref="UpdateRoleInput"/>.
     /// </summary>
-    public static UpdateRoleInput ToInput(this UpdateRoleRequest request) => new(request.Name, request.Description);
+    public static UpdateRoleInput ToInput(this UpdateRoleRequest request) => new(request.Name, request.Description, request.Rank);
 
     /// <summary>
     /// Maps a <see cref="CreateUserRequest"/> to a <see cref="CreateUserInput"/>.
@@ -95,7 +105,135 @@ internal static class AdminMapper
         Description = output.Description,
         IsSystem = output.IsSystem,
         Permissions = output.Permissions,
-        UserCount = output.UserCount
+        UserCount = output.UserCount,
+        Rank = output.Rank,
+        Scope = output.Scope,
+        GrantsAllPermissions = output.GrantsAllPermissions,
+        CanManage = output.CanManage,
+        CanEditDescription = output.CanEditDescription,
+        HeldByCaller = output.HeldByCaller,
+        LockReason = output.LockReason,
+        MissingPermissions = output.MissingPermissions,
+        RankRange = output.RankRange?.ToResponse(),
+        HasUnverifiedHolders = output.HasUnverifiedHolders,
+        GrantablePermissions = output.GrantablePermissions
+    };
+
+    /// <summary>
+    /// Maps a <see cref="SetRolePositionRequest"/> to a <see cref="SetRolePositionInput"/>.
+    /// </summary>
+    public static SetRolePositionInput ToInput(this SetRolePositionRequest request)
+        => new(request.AnchorRoleId, request.Placement);
+
+    /// <summary>
+    /// Maps a <see cref="RolePlacementsOutput"/> to a <see cref="RolePlacementsResponse"/>.
+    /// </summary>
+    public static RolePlacementsResponse ToResponse(this RolePlacementsOutput output) => new()
+    {
+        RoleId = output.RoleId,
+        CurrentRank = output.CurrentRank,
+        Options = output.Options.Select(o => o.ToResponse()).ToList()
+    };
+
+    /// <summary>
+    /// Maps a <see cref="RolePlacementOptionOutput"/> to a <see cref="RolePlacementOptionResponse"/>.
+    /// </summary>
+    public static RolePlacementOptionResponse ToResponse(this RolePlacementOptionOutput output) => new()
+    {
+        AnchorRoleId = output.AnchorRoleId,
+        AnchorRoleName = output.AnchorRoleName,
+        Placement = output.Placement,
+        CanPlace = output.CanPlace,
+        LockReason = output.LockReason,
+        IsCurrent = output.IsCurrent,
+        RespacedRoleCount = output.RespacedRoleCount
+    };
+
+    /// <summary>
+    /// Maps a <see cref="RolePositionOutput"/> to a <see cref="RolePositionResponse"/>.
+    /// </summary>
+    public static RolePositionResponse ToResponse(this RolePositionOutput output) => new()
+    {
+        Rank = output.Rank,
+        RespacedRoleIds = output.RespacedRoleIds
+    };
+
+    /// <summary>
+    /// Maps a <see cref="RankRangeOutput"/> to a <see cref="RankRangeResponse"/>.
+    /// </summary>
+    public static RankRangeResponse ToResponse(this RankRangeOutput output) => new()
+    {
+        Min = output.Min,
+        Max = output.Max,
+        LimitedByCeiling = output.LimitedByCeiling
+    };
+
+    /// <summary>
+    /// Maps a <see cref="RoleReferenceOutput"/> to a <see cref="RoleReferenceResponse"/>.
+    /// </summary>
+    public static RoleReferenceResponse ToResponse(this RoleReferenceOutput output) => new()
+    {
+        Id = output.Id,
+        Name = output.Name
+    };
+
+    /// <summary>
+    /// Maps a <see cref="CallerRoleAuthorityOutput"/> to a <see cref="CallerRoleAuthorityResponse"/>.
+    /// </summary>
+    public static CallerRoleAuthorityResponse ToResponse(this CallerRoleAuthorityOutput output) => new()
+    {
+        Rank = output.Rank,
+        HighestRoles = output.HighestRoles.Select(r => r.ToResponse()).ToList(),
+        CanManageRoles = output.CanManageRoles,
+        NewRoleRankRange = output.NewRoleRankRange?.ToResponse(),
+        TenantRankCeiling = output.TenantRankCeiling
+    };
+
+    /// <summary>
+    /// Maps a <see cref="UserRoleAssignmentOutput"/> to a <see cref="UserRoleAssignmentResponse"/>.
+    /// </summary>
+    public static UserRoleAssignmentResponse ToResponse(this UserRoleAssignmentOutput output) => new()
+    {
+        Relation = output.Relation,
+        CallerRank = output.CallerRank,
+        TargetRank = output.TargetRank,
+        CallerHighestRoles = output.CallerHighestRoles.Select(r => r.ToResponse()).ToList(),
+        TargetHighestRoles = output.TargetHighestRoles.Select(r => r.ToResponse()).ToList(),
+        CanManage = output.CanManage,
+        CanAssignRoles = output.CanAssignRoles,
+        CanManageTwoFactor = output.CanManageTwoFactor,
+        CanViewAuditTrail = output.CanViewAuditTrail,
+        CurrentRoles = output.CurrentRoles.Select(r => r.ToResponse()).ToList(),
+        AssignableRoles = output.AssignableRoles.Select(r => r.ToResponse()).ToList()
+    };
+
+    /// <summary>
+    /// Maps an <see cref="AssignedRoleOutput"/> to an <see cref="AssignedRoleResponse"/>.
+    /// </summary>
+    public static AssignedRoleResponse ToResponse(this AssignedRoleOutput output) => new()
+    {
+        Id = output.Id,
+        Name = output.Name,
+        Rank = output.Rank,
+        Scope = output.Scope,
+        IsSystem = output.IsSystem,
+        CanRemove = output.CanRemove,
+        LockReason = output.LockReason
+    };
+
+    /// <summary>
+    /// Maps an <see cref="AssignableRoleOutput"/> to an <see cref="AssignableRoleResponse"/>.
+    /// </summary>
+    public static AssignableRoleResponse ToResponse(this AssignableRoleOutput output) => new()
+    {
+        Id = output.Id,
+        Name = output.Name,
+        Rank = output.Rank,
+        Scope = output.Scope,
+        IsSystem = output.IsSystem,
+        CanAssign = output.CanAssign,
+        LockReason = output.LockReason,
+        MissingPermissions = output.MissingPermissions
     };
 
     /// <summary>
@@ -104,6 +242,7 @@ internal static class AdminMapper
     public static PermissionGroupResponse ToResponse(this PermissionGroupOutput output) => new()
     {
         Category = output.Category,
+        Scope = output.Scope,
         Permissions = output.Permissions
     };
 
@@ -113,7 +252,7 @@ internal static class AdminMapper
     public static AdminUserResponse WithMaskedPii(this AdminUserResponse response) => new()
     {
         Id = response.Id,
-        // Username is always identical to Email in this system — mask with the same strategy.
+        // Username is always identical to Email in this system - mask with the same strategy.
         Username = PiiMasker.MaskEmail(response.Username),
         Email = PiiMasker.MaskEmail(response.Email),
         FirstName = response.FirstName,
@@ -134,7 +273,7 @@ internal static class AdminMapper
     /// Returns a copy of the list response with PII masked for all users except the caller.
     /// </summary>
     /// <param name="response">The paginated user list.</param>
-    /// <param name="callerUserId">The current user's ID — their own entry is never masked.</param>
+    /// <param name="callerUserId">The current user's ID - their own entry is never masked.</param>
     public static ListUsersResponse WithMaskedPii(this ListUsersResponse response, Guid callerUserId) => new()
     {
         Items = response.Items

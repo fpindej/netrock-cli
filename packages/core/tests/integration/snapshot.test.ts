@@ -317,10 +317,10 @@ describe('frontend feature gate content', () => {
 			).toHaveLength(0);
 		});
 
-		it('permissions.ts has SystemRoles but not Permissions', () => {
+		it('permissions.ts has the helpers but not Permissions', () => {
 			const file = findFile(files, 'permissions.ts');
 			expect(file).toBeDefined();
-			expect(file!.content).toContain('export const SystemRoles');
+			expect(file!.content).toContain('export function hasPermission');
 			expect(file!.content).not.toContain('export const Permissions');
 		});
 
@@ -369,8 +369,8 @@ describe('frontend feature gate content', () => {
 			expect(file!.content).not.toContain("'oauth_providers.view'");
 		});
 
-		it('AppSidebar has no Clock or KeyRound icons', () => {
-			const file = findFile(files, 'AppSidebar.svelte');
+		it('admin nav has no Clock or KeyRound icons', () => {
+			const file = findFile(files, 'admin-nav.ts');
 			expect(file).toBeDefined();
 			expect(file!.content).toContain('Users');
 			expect(file!.content).toContain('Shield');

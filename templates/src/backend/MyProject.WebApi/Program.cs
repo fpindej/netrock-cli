@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Authorization;
 // @feature auth
 using MyProject.Infrastructure.Caching.Extensions;
 using MyProject.Infrastructure.Cookies.Extensions;
-using MyProject.Infrastructure.Identity.Extensions;
 // @end
 // @feature admin
 using MyProject.Infrastructure.Features.Admin.Extensions;
@@ -30,7 +29,11 @@ using MyProject.Infrastructure.Features.Email.Extensions;
 // @feature jobs
 using MyProject.Infrastructure.Features.Jobs.Extensions;
 // @end
+// @feature auth
+using MyProject.Infrastructure.Identity.Extensions;
+// @end
 using MyProject.Infrastructure.Persistence.Extensions;
+using MyProject.Infrastructure.Tenancy.Extensions;
 // @feature auth
 using MyProject.WebApi.Authorization;
 // @end
@@ -63,7 +66,18 @@ try
     Log.Information("Starting web host");
     var builder = WebApplication.CreateBuilder(args);
 
+    Log.Debug("Clearing default logger providers");
+    // writeToProviders below hands every event of the configured logger to each registered logger provider.
+    // Serilog writes the console itself, so the default providers (console, debug, EventSource) would only
+    // repeat each event, the console one printing a second copy in its own format. This must run before
+    // AddServiceDefaults, or it would also remove the OpenTelemetry provider the events are exported through.
+    builder.Logging.ClearProviders();
+
     Log.Debug("Use Serilog");
+    // preserveStaticLogger keeps the static Log.Logger as the console-only bootstrap logger that this file
+    // writes to: it ignores the configured levels and never reaches OpenTelemetry. Everything else logs
+    // through the configured logger from DI, as the database initialization and the request logging
+    // below do.
     builder.Host.UseSerilog((context, _, loggerConfiguration) =>
     {
         LoggerConfigurationExtensions.SetupLogger(context.Configuration, loggerConfiguration);
@@ -86,7 +100,12 @@ try
 
         Log.Debug("Adding user context");
         builder.Services.AddUserContext();
+        // @end
 
+        Log.Debug("Adding tenant context");
+        builder.Services.AddTenantContext();
+
+        // @feature auth
         Log.Debug("Adding caching");
         builder.Services.AddCaching(builder.Configuration);
 
@@ -193,7 +212,11 @@ try
     Log.Debug("ConfigureServices => Setting AddApiDefinition");
     builder.AddOpenApiSpecification();
 
-    var app = builder.Build();
+    // RunAsync disposes the app on shutdown, but a startup step that throws before it, such as the database
+    // initialization, would skip that. await using disposes it on every exit, which flushes the configured
+    // logger and the OpenTelemetry exporter, so the events written before a failure are not lost. The second
+    // dispose after RunAsync does nothing.
+    await using var app = builder.Build();
 
     Log.Debug("Setting hosting middleware (forwarded headers, HTTPS)");
     app.UseHostingMiddleware();
@@ -223,7 +246,16 @@ try
     app.UseMiddleware<OriginValidationMiddleware>();
 
     Log.Debug("Setting UseSerilogRequestLogging");
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(options =>
+    {
+        // Without an explicit logger the completion event goes to the static bootstrap logger (see
+        // UseSerilog above), so it would never reach OpenTelemetry with its UserId and ActorScope.
+        options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+
+        // PII: a query string can carry personal data, such as an admin user search term (names and
+        // emails), so RequestPath stays the bare path. Set explicitly instead of relying on the default.
+        options.IncludeQueryInRequestPath = false;
+    });
 
     Log.Debug("Setting UseMiddleware => ExceptionHandlingMiddleware");
     app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -243,6 +275,9 @@ try
     // @feature auth
     Log.Debug("Setting UseAuthentication");
     app.UseAuthentication();
+
+    Log.Debug("Setting UseMiddleware => RequestLogEnrichmentMiddleware");
+    app.UseMiddleware<RequestLogEnrichmentMiddleware>();
     // @end
 
     Log.Debug("Setting UseRateLimiter");

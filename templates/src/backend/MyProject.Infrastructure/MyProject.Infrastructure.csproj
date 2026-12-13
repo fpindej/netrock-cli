@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
         <ProjectReference Include="../MyProject.Application/MyProject.Application.csproj"/>
@@ -21,10 +21,16 @@
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
         <!-- @feature auth -->
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
         <!-- @end -->
         <!-- @feature jobs -->
         <PackageReference Include="Newtonsoft.Json" />
+        <!-- @end -->
+        <!-- @feature auth -->
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
+        <!-- @end -->
+        <!-- @feature jobs -->
         <PackageReference Include="Hangfire.AspNetCore" />
         <PackageReference Include="Hangfire.Core" />
         <PackageReference Include="Hangfire.PostgreSql" />

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MyProject.Application.Features.Jobs;
+using MyProject.Application.Identity;
 using MyProject.Application.Identity.Constants;
 using MyProject.WebApi.Authorization;
 using MyProject.WebApi.Features.Admin.Dtos.Jobs;
@@ -13,10 +14,13 @@ namespace MyProject.WebApi.Features.Admin;
 /// Administrative endpoints for managing background jobs.
 /// Provides visibility into recurring job schedules, execution history,
 /// and the ability to trigger, pause, resume, and remove jobs.
+/// Every job mutation passes the authenticated caller to the service as its audit actor.
 /// </summary>
 [Route("api/v1/admin")]
 [Tags("Jobs")]
-public class JobsController(IJobManagementService jobManagementService) : ApiController
+public class JobsController(
+    IJobManagementService jobManagementService,
+    IUserContext userContext) : ApiController
 {
     /// <summary>
     /// Gets all registered recurring jobs.
@@ -82,7 +86,7 @@ public class JobsController(IJobManagementService jobManagementService) : ApiCon
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> RestoreJobs()
     {
-        var result = await jobManagementService.RestoreJobsAsync();
+        var result = await jobManagementService.RestoreJobsAsync(userContext.AuthenticatedUserId);
 
         if (!result.IsSuccess)
         {
@@ -113,7 +117,7 @@ public class JobsController(IJobManagementService jobManagementService) : ApiCon
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> TriggerJob(string jobId)
     {
-        var result = await jobManagementService.TriggerJobAsync(jobId);
+        var result = await jobManagementService.TriggerJobAsync(userContext.AuthenticatedUserId, jobId);
 
         if (!result.IsSuccess)
         {
@@ -143,7 +147,7 @@ public class JobsController(IJobManagementService jobManagementService) : ApiCon
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> RemoveJob(string jobId)
     {
-        var result = await jobManagementService.RemoveJobAsync(jobId);
+        var result = await jobManagementService.RemoveJobAsync(userContext.AuthenticatedUserId, jobId);
 
         if (!result.IsSuccess)
         {
@@ -173,7 +177,7 @@ public class JobsController(IJobManagementService jobManagementService) : ApiCon
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> PauseJob(string jobId)
     {
-        var result = await jobManagementService.PauseJobAsync(jobId);
+        var result = await jobManagementService.PauseJobAsync(userContext.AuthenticatedUserId, jobId);
 
         if (!result.IsSuccess)
         {
@@ -203,7 +207,7 @@ public class JobsController(IJobManagementService jobManagementService) : ApiCon
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult> ResumeJob(string jobId)
     {
-        var result = await jobManagementService.ResumeJobAsync(jobId);
+        var result = await jobManagementService.ResumeJobAsync(userContext.AuthenticatedUserId, jobId);
 
         if (!result.IsSuccess)
         {

@@ -1,4 +1,5 @@
 // @feature auth
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 // @end
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,8 @@ internal static class ModelBuilderExtensions
     {
         // @feature auth
         /// <summary>
-        /// Moves all ASP.NET Identity tables into the <c>auth</c> schema.
+        /// Moves all ASP.NET Identity tables, and the Data Protection key ring that signs Identity tokens,
+        /// into the <c>auth</c> schema.
         /// </summary>
         public void ApplyAuthSchema()
         {
@@ -30,6 +32,7 @@ internal static class ModelBuilderExtensions
             _ = builder.Entity<IdentityUserLogin<Guid>>().ToTable(name: "UserLogins", schema);
             _ = builder.Entity<IdentityRoleClaim<Guid>>().ToTable(name: "RoleClaims", schema);
             _ = builder.Entity<IdentityUserToken<Guid>>().ToTable(name: "UserTokens", schema);
+            _ = builder.Entity<DataProtectionKey>().ToTable(name: "DataProtectionKeys", schema);
         }
         // @end
 

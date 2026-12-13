@@ -6,7 +6,10 @@ export function registerCaptchaManifest(): void {
 		featureId: 'captcha',
 		files: [
 			// Application
-			{ path: 'src/backend/MyProject.Application/Features/Captcha/ICaptchaService.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.Application/Features/Captcha/ICaptchaService.cs',
+				templated: false
+			},
 
 			// Infrastructure
 			{

@@ -27,13 +27,13 @@ using MyProject.Infrastructure.Features.Authentication.Models;
 using MyProject.Infrastructure.Identity.Services;
 using MyProject.Infrastructure.Persistence;
 using MyProject.Shared;
+using MyProject.Infrastructure.Tenancy;
 
 namespace MyProject.Component.Tests.Services;
 
 public class UserServiceTests : IDisposable
 {
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IUserContext _userContext;
     private readonly HybridCache _hybridCache;
     private readonly ICookieService _cookieService;
@@ -54,7 +54,6 @@ public class UserServiceTests : IDisposable
     public UserServiceTests()
     {
         _userManager = IdentityMockHelpers.CreateMockUserManager();
-        _roleManager = IdentityMockHelpers.CreateMockRoleManager();
         _userContext = Substitute.For<IUserContext>();
         _hybridCache = Substitute.ForPartsOf<NoOpHybridCache>();
         _cookieService = Substitute.For<ICookieService>();
@@ -70,16 +69,32 @@ public class UserServiceTests : IDisposable
         _dbContext = TestDbContextFactory.Create();
 
         _sut = new UserService(
-            _userManager, _roleManager, _userContext, _hybridCache, _dbContext, _cookieService,
+            _userManager, _userContext, _hybridCache, _dbContext, _cookieService,
             // @feature audit
+            // @feature avatars
+            _auditService, _fileStorageService, _imageProcessingService,
+            // @end
+            // @feature !avatars
+            // @feature file-storage
+            _auditService, _fileStorageService,
+            // @end
+            // @feature !file-storage
             _auditService,
             // @end
+            // @end
+            // @end
+            // @feature !audit
+            // @feature avatars
+            _fileStorageService, _imageProcessingService,
+            // @end
+            // @feature !avatars
             // @feature file-storage
             _fileStorageService,
             // @end
-            // @feature avatars
-            _imageProcessingService,
             // @end
+            // @end
+            new RoleAuthorityResolver(_dbContext), new TenantContext(),
+            new PlatformOperatorGuard(_dbContext),
             Substitute.For<ILogger<UserService>>());
     }
 
@@ -103,7 +118,6 @@ public class UserServiceTests : IDisposable
         };
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
 
         var result = await _sut.GetCurrentUserAsync();
 
@@ -151,7 +165,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.UpdateAsync(user).Returns(IdentityResult.Success);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
 
         var result = await _sut.UpdateProfileAsync(
             new UpdateProfileInput("Jane", "Doe", null, "Bio text"));
@@ -230,7 +243,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "correct").Returns(true);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
         _userManager.DeleteAsync(user).Returns(IdentityResult.Success);
 
         var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
@@ -280,50 +292,121 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "correct").Returns(true);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { AppRoles.Superuser });
 
-        // Set up single Superuser in role
-        var superAdminRole = new ApplicationRole { Id = Guid.NewGuid(), Name = AppRoles.Superuser };
-        _roleManager.FindByNameAsync(AppRoles.Superuser).Returns(superAdminRole);
-        _dbContext.UserRoles.Add(new IdentityUserRole<Guid> { RoleId = superAdminRole.Id, UserId = _userId });
-        await _dbContext.SaveChangesAsync();
+        // Set up a single platform-operator role holder in the database
+        TestRoles.SeedAssigned(_dbContext, _userId, AppRoles.Superuser);
 
         var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
 
         Assert.True(result.IsFailure);
-        Assert.Equal(ErrorMessages.User.LastSuperuserCannotDelete, result.Error);
+        Assert.Equal(ErrorMessages.User.LastPlatformOperatorCannotDelete, result.Error);
     }
 
     [Fact]
-    public async Task DeleteAccount_Valid_RevokesTokensAndClearsState()
+    public async Task DeleteAccount_OtherOperatorRemovedDuringDelete_RecheckFailsWithoutSideEffects()
     {
-        var user = new ApplicationUser { Id = _userId, UserName = "test@example.com" };
+        // Proves the in-transaction recheck is wired: the pre-check passes with two operators,
+        // then the other operator disappears while the delete runs.
+        var user = new ApplicationUser { Id = _userId, UserName = "superuser@example.com" };
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "correct").Returns(true);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { AppRoles.User });
+
+        TestRoles.SeedAssigned(_dbContext, _userId, AppRoles.Superuser);
+        var otherOperatorId = Guid.NewGuid();
+        TestRoles.SeedAssigned(_dbContext, otherOperatorId, AppRoles.Superuser);
+
+        _userManager.DeleteAsync(user).Returns(_ =>
+        {
+            _dbContext.UserRoles.RemoveRange(_dbContext.UserRoles.Where(ur => ur.UserId == otherOperatorId));
+            _dbContext.SaveChanges();
+            return Task.FromResult(IdentityResult.Success);
+        });
+
+        var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorMessages.User.LastPlatformOperatorCannotDelete, result.Error);
+        // @feature audit
+        await _auditService.DidNotReceive().LogAsync(
+            Arg.Any<string>(),
+            userId: Arg.Any<Guid?>(),
+            targetEntityType: Arg.Any<string?>(),
+            targetEntityId: Arg.Any<Guid?>(),
+            metadata: Arg.Any<string?>(),
+            ct: Arg.Any<CancellationToken>());
+        // @end
+    }
+
+    [Fact]
+    public async Task DeleteAccount_DeleteFails_WritesNoAuditAndKeepsAvatarAndCookies()
+    {
+        // Side effects must only run after a committed delete: a failed delete must not
+        // produce an AccountDeletion audit record, remove the avatar, or clear cookies.
+        var user = new ApplicationUser { Id = _userId, UserName = "test@example.com", HasAvatar = true };
+        _userContext.UserId.Returns(_userId);
+        _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
+        _userManager.CheckPasswordAsync(user, "correct").Returns(true);
+        _userManager.DeleteAsync(user).Returns(IdentityResult.Failed());
+
+        var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorMessages.User.DeleteFailed, result.Error);
+
+        // @feature audit
+        await _auditService.DidNotReceive().LogAsync(
+            AuditActions.AccountDeletion,
+            userId: Arg.Any<Guid?>(),
+            targetEntityType: Arg.Any<string?>(),
+            targetEntityId: Arg.Any<Guid?>(),
+            metadata: Arg.Any<string?>(),
+            ct: Arg.Any<CancellationToken>());
+        // @end
+        // @feature file-storage
+        await _fileStorageService.DidNotReceive()
+            .DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        // @end
+        _cookieService.DidNotReceive().DeleteCookie(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task DeleteAccount_SuperuserWithSecondPlatformOperator_Succeeds()
+    {
+        var user = new ApplicationUser { Id = _userId, UserName = "superuser@example.com" };
+        _userContext.UserId.Returns(_userId);
+        _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
+        _userManager.CheckPasswordAsync(user, "correct").Returns(true);
         _userManager.DeleteAsync(user).Returns(IdentityResult.Success);
 
-        // Seed a refresh token
-        _dbContext.RefreshTokens.Add(new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            Token = "hashed-token",
-            UserId = _userId,
-            CreatedAt = DateTime.UtcNow,
-            ExpiredAt = DateTime.UtcNow.AddDays(7),
-            IsUsed = false,
-            IsInvalidated = false
-        });
+        // A second user holding a platform-operator role satisfies the lockout invariant.
+        var superuserRole = TestRoles.SeedAssigned(_dbContext, _userId, AppRoles.Superuser);
+        _dbContext.UserRoles.Add(new IdentityUserRole<Guid> { RoleId = superuserRole.Id, UserId = Guid.NewGuid() });
         await _dbContext.SaveChangesAsync();
 
         var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
 
         Assert.True(result.IsSuccess);
+    }
 
-        // Verify refresh tokens were invalidated
-        var token = Assert.Single(_dbContext.RefreshTokens);
-        Assert.True(token.IsInvalidated);
+    [Fact]
+    public async Task DeleteAccount_Valid_ClearsSessionState()
+    {
+        var user = new ApplicationUser { Id = _userId, UserName = "test@example.com" };
+        _userContext.UserId.Returns(_userId);
+        _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
+        _userManager.CheckPasswordAsync(user, "correct").Returns(true);
+        _userManager.DeleteAsync(user).Returns(IdentityResult.Success);
+
+        var result = await _sut.DeleteAccountAsync(new DeleteAccountInput("correct"));
+
+        Assert.True(result.IsSuccess);
+
+        // Refresh tokens cascade-delete with the user row; the service's contract is to
+        // delete the user and evict the cached security stamp so in-flight access tokens
+        // fail validation immediately.
+        await _userManager.Received(1).DeleteAsync(user);
+        await _hybridCache.Received(1).RemoveAsync(CacheKeys.SecurityStamp(_userId));
 
         // Verify cookies were cleared
         _cookieService.Received(1).DeleteCookie(CookieNames.AccessToken);
@@ -331,34 +414,6 @@ public class UserServiceTests : IDisposable
 
         // Verify cache was invalidated
         await _hybridCache.Received(1).RemoveAsync(CacheKeys.User(_userId));
-    }
-
-    #endregion
-
-    #region GetUserRoles
-
-    [Fact]
-    public async Task GetUserRoles_UserNotFound_ReturnsEmptyList()
-    {
-        _userManager.FindByIdAsync(Arg.Any<string>()).Returns((ApplicationUser?)null);
-
-        var roles = await _sut.GetUserRolesAsync(Guid.NewGuid());
-
-        Assert.Empty(roles);
-    }
-
-    [Fact]
-    public async Task GetUserRoles_UserExists_ReturnsRoles()
-    {
-        var user = new ApplicationUser { Id = _userId };
-        _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User", "Admin" });
-
-        var roles = await _sut.GetUserRolesAsync(_userId);
-
-        Assert.Equal(2, roles.Count);
-        Assert.Contains("User", roles);
-        Assert.Contains("Admin", roles);
     }
 
     #endregion
@@ -373,7 +428,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.UpdateAsync(user).Returns(IdentityResult.Success);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
 
         var processed = new ProcessedImageOutput([1, 2, 3], "image/webp", 3);
         _imageProcessingService.ProcessAvatar(Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<int>())
@@ -502,7 +556,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.UpdateAsync(user).Returns(IdentityResult.Success);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
         _fileStorageService.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
@@ -540,7 +593,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.UpdateAsync(user).Returns(IdentityResult.Success);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
         _fileStorageService.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ErrorMessages.FileStorage.DeleteFailed));
 
@@ -635,7 +687,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "correct").Returns(true);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
         _userManager.DeleteAsync(user).Returns(IdentityResult.Success);
         _fileStorageService.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
@@ -654,7 +705,6 @@ public class UserServiceTests : IDisposable
         _userContext.UserId.Returns(_userId);
         _userManager.FindByIdAsync(_userId.ToString()).Returns(user);
         _userManager.CheckPasswordAsync(user, "correct").Returns(true);
-        _userManager.GetRolesAsync(user).Returns(new List<string> { "User" });
         _userManager.DeleteAsync(user).Returns(IdentityResult.Success);
         _fileStorageService.DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure(ErrorMessages.FileStorage.DeleteFailed));

@@ -1,3 +1,4 @@
+using System.Reflection;
 using MyProject.Application.Identity.Constants;
 
 namespace MyProject.Unit.Tests.Application;
@@ -27,12 +28,14 @@ public class AppPermissionsTests
     {
         Assert.True(AppPermissions.ByCategory.ContainsKey("Roles"));
     }
+    // @feature jobs
 
     [Fact]
     public void ByCategory_ShouldContainJobsCategory()
     {
         Assert.True(AppPermissions.ByCategory.ContainsKey("Jobs"));
     }
+    // @end
 
     [Fact]
     public void ClaimType_ShouldBePermission()
@@ -54,6 +57,7 @@ public class AppPermissionsTests
         Assert.Equal("roles.view", AppPermissions.Roles.View);
         Assert.Equal("roles.manage", AppPermissions.Roles.Manage);
     }
+    // @feature jobs
 
     [Fact]
     public void JobsPermissions_ShouldExist()
@@ -61,6 +65,8 @@ public class AppPermissionsTests
         Assert.Equal("jobs.view", AppPermissions.Jobs.View);
         Assert.Equal("jobs.manage", AppPermissions.Jobs.Manage);
     }
+    // @end
+    // @feature oauth
 
     [Fact]
     public void ByCategory_ShouldContainOAuthProvidersCategory()
@@ -74,6 +80,7 @@ public class AppPermissionsTests
         Assert.Equal("oauth_providers.view", AppPermissions.OAuthProviders.View);
         Assert.Equal("oauth_providers.manage", AppPermissions.OAuthProviders.Manage);
     }
+    // @end
 
     [Fact]
     public void All_ShouldContainEveryDefinedPermission()
@@ -83,10 +90,14 @@ public class AppPermissionsTests
         Assert.Contains(AppPermissions.Users.AssignRoles, AppPermissions.All);
         Assert.Contains(AppPermissions.Roles.View, AppPermissions.All);
         Assert.Contains(AppPermissions.Roles.Manage, AppPermissions.All);
+        // @feature jobs
         Assert.Contains(AppPermissions.Jobs.View, AppPermissions.All);
         Assert.Contains(AppPermissions.Jobs.Manage, AppPermissions.All);
+        // @end
+        // @feature oauth
         Assert.Contains(AppPermissions.OAuthProviders.View, AppPermissions.All);
         Assert.Contains(AppPermissions.OAuthProviders.Manage, AppPermissions.All);
+        // @end
     }
 
     [Fact]
@@ -95,5 +106,92 @@ public class AppPermissionsTests
         var totalFromCategories = AppPermissions.ByCategory.Values.Sum(list => list.Count);
 
         Assert.Equal(AppPermissions.All.Count, totalFromCategories);
+    }
+
+    [Fact]
+    public void EveryPermissionClass_ShouldDeclareItsScope()
+    {
+        // There is no default scope: a new permission class without the attribute fails here
+        // (and makes discovery throw at startup)
+        var nestedClasses = typeof(AppPermissions).GetNestedTypes(BindingFlags.Public | BindingFlags.Static);
+
+        Assert.NotEmpty(nestedClasses);
+        Assert.All(nestedClasses, type =>
+            Assert.True(type.GetCustomAttribute<PermissionScopeAttribute>() is not null,
+                $"AppPermissions.{type.Name} lacks [PermissionScope]."));
+    }
+
+    [Theory]
+    [InlineData("Users", RoleScope.Tenant)]
+    [InlineData("Roles", RoleScope.Tenant)]
+    // @feature oauth
+    [InlineData("OAuthProviders", RoleScope.Platform)]
+    // @end
+    // @feature jobs
+    [InlineData("Jobs", RoleScope.Platform)]
+    // @end
+    public void PermissionClass_ShouldDeclareExpectedScope(string category, RoleScope expected)
+    {
+        var type = typeof(AppPermissions).GetNestedType(category, BindingFlags.Public);
+
+        Assert.NotNull(type);
+        Assert.Equal(expected, type.GetCustomAttribute<PermissionScopeAttribute>()?.Scope);
+        Assert.All(AppPermissions.ByCategory[category], p => Assert.Equal(expected, p.Scope));
+    }
+
+    [Fact]
+    public void Platform_ShouldContainExactlyThePlatformScopePermissions()
+    {
+        // @feature jobs
+        // @feature oauth
+        Assert.Equal(
+            new[]
+            {
+                AppPermissions.Jobs.Manage, AppPermissions.Jobs.View,
+                AppPermissions.OAuthProviders.Manage, AppPermissions.OAuthProviders.View
+            },
+            AppPermissions.Platform.Order(StringComparer.Ordinal));
+        // @end
+        // @feature !oauth
+        Assert.Equal(
+            new[] { AppPermissions.Jobs.Manage, AppPermissions.Jobs.View },
+            AppPermissions.Platform.Order(StringComparer.Ordinal));
+        // @end
+        // @end
+        // @feature !jobs
+        // @feature oauth
+        Assert.Equal(
+            new[] { AppPermissions.OAuthProviders.Manage, AppPermissions.OAuthProviders.View },
+            AppPermissions.Platform.Order(StringComparer.Ordinal));
+        // @end
+        // @feature !oauth
+        Assert.Empty(AppPermissions.Platform);
+        // @end
+        // @end
+    }
+
+    [Fact]
+    public void GetScope_ShouldReturnTheDeclaredScope()
+    {
+        Assert.Equal(RoleScope.Tenant, AppPermissions.GetScope(AppPermissions.Users.View));
+        Assert.Equal(RoleScope.Tenant, AppPermissions.GetScope(AppPermissions.Roles.Manage));
+        // @feature jobs
+        Assert.Equal(RoleScope.Platform, AppPermissions.GetScope(AppPermissions.Jobs.View));
+        // @end
+        // @feature oauth
+        Assert.Equal(RoleScope.Platform, AppPermissions.GetScope(AppPermissions.OAuthProviders.Manage));
+        // @end
+    }
+
+    [Theory]
+    [InlineData("legacy.permission")]
+    [InlineData(AppPermissions.Wildcard)]
+    [InlineData("USERS.VIEW")]
+    [InlineData("")]
+    public void GetScope_UnknownPermission_ShouldThrow(string permission)
+    {
+        var exception = Assert.Throws<ArgumentException>(() => AppPermissions.GetScope(permission));
+
+        Assert.Equal("permission", exception.ParamName);
     }
 }

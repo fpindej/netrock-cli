@@ -54,17 +54,32 @@ pnpm run build
 src/
 ├── lib/
 │   ├── api/           # API client, error handling, generated types
+<!-- @feature auth -->
 │   ├── auth/          # Authentication utilities
+<!-- @end -->
 │   ├── components/    # UI components (grouped by feature)
 │   │   ├── ui/        # shadcn base components
+<!-- @feature admin -->
 │   │   ├── admin/     # Admin management components
+<!-- @end -->
+<!-- @feature auth -->
 │   │   ├── auth/      # Login, Register components
+<!-- @end -->
 │   │   ├── common/    # Shared components
 │   │   ├── dashboard/ # Dashboard widgets
+<!-- @feature auth -->
 │   │   ├── layout/    # Header, Sidebar, Navigation
+<!-- @end -->
+<!-- @feature !auth -->
+│   │   └── layout/    # Header, Sidebar, Navigation
+<!-- @end -->
+<!-- @feature oauth -->
 │   │   ├── oauth/     # OAuth provider components
+<!-- @end -->
+<!-- @feature auth -->
 │   │   ├── profile/   # Profile page components
 │   │   └── settings/  # Settings and security components
+<!-- @end -->
 │   ├── config/        # Configuration (i18n, server, routes)
 │   ├── hooks/         # Svelte hooks and reactive utilities
 │   ├── schemas/       # Zod validation schemas
@@ -84,6 +99,7 @@ Components and features are grouped by domain, making it easy to:
 
 - **Add features**: Create a new folder under `components/` with related components
 - **Remove features**: Delete the folder and its references (routes, translations, imports)
+<!-- @feature auth -->
 
 For example, to remove the profile feature entirely:
 
@@ -91,6 +107,7 @@ For example, to remove the profile feature entirely:
 2. Delete `src/routes/(app)/profile/`
 3. Remove profile-related keys from `auth.json` in each locale directory under `src/messages/`
 4. Remove any imports referencing profile components
+<!-- @end -->
 
 ## Working with the Codebase
 
@@ -173,10 +190,12 @@ pnpm run lint     # Check lint errors
 pnpm run check    # TypeScript/Svelte check
 pnpm run build    # Verify build
 ```
+<!-- @feature claude -->
 
 ## AI Assistant Instructions
 
-For detailed coding conventions, patterns, and best practices, see [`CLAUDE.md`](../../CLAUDE.md) and the convention skills in [`.claude/skills/`](../../.claude/skills/). These files provide comprehensive guidance for AI assistants (and developers) working on this codebase.
+For detailed coding conventions, patterns, and best practices, see [`CLAUDE.md`](../../CLAUDE.md) and the frontend rules in [`.claude/rules/frontend.md`](../../.claude/rules/frontend.md). These files guide AI assistants (and developers) working on this codebase.
+<!-- @end -->
 
 ## Available Scripts
 

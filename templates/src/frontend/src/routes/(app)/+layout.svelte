@@ -45,7 +45,7 @@
 		<!-- @end -->
 		<ContentHeader />
 		<!-- @feature auth -->
-		{#if data.user && !data.user.emailConfirmed}
+		{#if !data.user.emailConfirmed}
 			<EmailVerificationBanner />
 		{/if}
 		<!-- @end -->

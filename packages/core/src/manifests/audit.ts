@@ -63,6 +63,26 @@ export function registerAuditManifest(): void {
 			// Tests
 			{
 				path: 'src/backend/tests/MyProject.Component.Tests/Services/AuditServiceTests.cs',
+				templated: true
+			},
+
+			// Audit target types and authority scopes
+			{
+				path: 'src/backend/MyProject.Application/Features/Audit/AuditAuthorityScopes.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Application/Features/Audit/AuditTargetTypes.cs',
+				templated: false
+			},
+
+			// Tests - Audit constants
+			{
+				path: 'src/backend/tests/MyProject.Unit.Tests/Application/AuditAuthorityScopesTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Unit.Tests/Application/AuditTargetTypesTests.cs',
 				templated: false
 			}
 		]

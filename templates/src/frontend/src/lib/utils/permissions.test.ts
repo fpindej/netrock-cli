@@ -1,10 +1,7 @@
-// @feature auth
+// @feature admin
 import { describe, expect, it } from 'vitest';
 import type { User } from '$lib/types';
-import { isSuperuser } from './permissions';
-// @feature admin
 import { hasAnyPermission, hasPermission, Permissions } from './permissions';
-// @end
 
 /** Creates a minimal User object for testing. */
 function makeUser(overrides: Partial<User> = {}): User {
@@ -18,45 +15,6 @@ function makeUser(overrides: Partial<User> = {}): User {
 	};
 }
 
-// ── isSuperuser ────────────────────────────────────────────────────
-
-describe('isSuperuser', () => {
-	it('returns true when user has Superuser role', () => {
-		const user = makeUser({ roles: ['Superuser'] });
-		expect(isSuperuser(user)).toBe(true);
-	});
-
-	it('returns true when Superuser is among multiple roles', () => {
-		const user = makeUser({ roles: ['User', 'Superuser', 'Admin'] });
-		expect(isSuperuser(user)).toBe(true);
-	});
-
-	it('returns false when user has Admin but not Superuser', () => {
-		const user = makeUser({ roles: ['Admin'] });
-		expect(isSuperuser(user)).toBe(false);
-	});
-
-	it('returns false when user has no roles', () => {
-		const user = makeUser({ roles: [] });
-		expect(isSuperuser(user)).toBe(false);
-	});
-
-	it('returns false for null user', () => {
-		expect(isSuperuser(null)).toBe(false);
-	});
-
-	it('returns false for undefined user', () => {
-		expect(isSuperuser(undefined)).toBe(false);
-	});
-
-	it('returns false when roles property is undefined', () => {
-		const user = makeUser();
-		delete user.roles;
-		expect(isSuperuser(user)).toBe(false);
-	});
-});
-
-// @feature admin
 // ── hasPermission ───────────────────────────────────────────────────
 
 describe('hasPermission', () => {
@@ -75,18 +33,24 @@ describe('hasPermission', () => {
 		expect(hasPermission(user, Permissions.Users.View)).toBe(false);
 	});
 
-	it('Superuser implicitly has any permission', () => {
-		const user = makeUser({ roles: ['Superuser'], permissions: [] });
-		expect(hasPermission(user, Permissions.Users.Manage)).toBe(true);
-		expect(hasPermission(user, Permissions.Roles.Manage)).toBe(true);
+	it('a literal * permission grants nothing', () => {
+		// /users/me expands the platform operator role to the full permission list, so * never
+		// reaches the client
+		const user = makeUser({ permissions: ['*'] });
+		expect(hasPermission(user, Permissions.Users.Manage)).toBe(false);
+		expect(hasPermission(user, Permissions.Roles.Manage)).toBe(false);
 		// @feature jobs
-		expect(hasPermission(user, Permissions.Jobs.Manage)).toBe(true);
+		expect(hasPermission(user, Permissions.Jobs.Manage)).toBe(false);
 		// @end
+		// @feature oauth
+		expect(hasPermission(user, Permissions.OAuthProviders.Manage)).toBe(false);
+		// @end
+		expect(hasPermission(user, 'some.custom.permission')).toBe(false);
 	});
 
-	it('Superuser implicitly has permissions even for unknown permission strings', () => {
+	it('role names alone grant nothing without permissions', () => {
 		const user = makeUser({ roles: ['Superuser'], permissions: [] });
-		expect(hasPermission(user, 'some.custom.permission')).toBe(true);
+		expect(hasPermission(user, Permissions.Users.Manage)).toBe(false);
 	});
 
 	it('returns false for null user', () => {
@@ -116,9 +80,7 @@ describe('hasPermission', () => {
 		expect(hasPermission(user, 'users.view_pii')).toBe(false);
 	});
 });
-// @end
 
-// @feature admin
 // ── hasAnyPermission ────────────────────────────────────────────────
 
 describe('hasAnyPermission', () => {
@@ -135,7 +97,12 @@ describe('hasAnyPermission', () => {
 	});
 
 	it('returns false when user has none of the requested permissions', () => {
+		// @feature jobs
+		const user = makeUser({ permissions: [Permissions.Jobs.View] });
+		// @end
+		// @feature !jobs
 		const user = makeUser({ permissions: [Permissions.Roles.View] });
+		// @end
 		expect(hasAnyPermission(user, [Permissions.Users.View, Permissions.Users.Manage])).toBe(false);
 	});
 
@@ -144,9 +111,11 @@ describe('hasAnyPermission', () => {
 		expect(hasAnyPermission(user, [])).toBe(false);
 	});
 
-	it('Superuser implicitly satisfies any permission check', () => {
-		const user = makeUser({ roles: ['Superuser'], permissions: [] });
-		expect(hasAnyPermission(user, [Permissions.Users.Manage, Permissions.Roles.Manage])).toBe(true);
+	it('a literal * permission satisfies no permission check', () => {
+		const user = makeUser({ permissions: ['*'] });
+		expect(hasAnyPermission(user, [Permissions.Users.Manage, Permissions.Roles.Manage])).toBe(
+			false
+		);
 	});
 
 	it('returns false for null user', () => {
@@ -161,9 +130,7 @@ describe('hasAnyPermission', () => {
 		expect(hasAnyPermission(null, [])).toBe(false);
 	});
 });
-// @end
 
-// @feature admin
 // ── Permissions constant ────────────────────────────────────────────
 
 describe('Permissions constant', () => {
@@ -178,20 +145,19 @@ describe('Permissions constant', () => {
 		expect(Permissions.Roles.View).toBe('roles.view');
 		expect(Permissions.Roles.Manage).toBe('roles.manage');
 	});
-
 	// @feature jobs
+
 	it('exposes Jobs permissions', () => {
 		expect(Permissions.Jobs.View).toBe('jobs.view');
 		expect(Permissions.Jobs.Manage).toBe('jobs.manage');
 	});
 	// @end
-
 	// @feature oauth
+
 	it('exposes OAuthProviders permissions', () => {
 		expect(Permissions.OAuthProviders.View).toBe('oauth_providers.view');
 		expect(Permissions.OAuthProviders.Manage).toBe('oauth_providers.manage');
 	});
 	// @end
 });
-// @end
 // @end

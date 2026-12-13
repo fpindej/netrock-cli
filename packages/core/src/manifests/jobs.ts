@@ -24,7 +24,7 @@ export function registerJobsManifest(): void {
 			},
 			{
 				path: 'src/backend/MyProject.Application/Features/Jobs/IJobManagementService.cs',
-				templated: false
+				templated: true
 			},
 
 			// Infrastructure
@@ -70,7 +70,7 @@ export function registerJobsManifest(): void {
 			},
 			{
 				path: 'src/backend/MyProject.Infrastructure/Features/Jobs/Services/JobManagementService.cs',
-				templated: false
+				templated: true
 			},
 
 			// WebApi
@@ -100,6 +100,42 @@ export function registerJobsManifest(): void {
 			},
 			{
 				path: 'src/backend/tests/MyProject.Component.Tests/Validation/JobSchedulingOptionsValidationTests.cs',
+				templated: false
+			},
+
+			// Job mutation lock
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Jobs/Services/IJobMutationLock.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Features/Jobs/Services/JobMutationLock.cs',
+				templated: false
+			},
+
+			// Tests - Jobs
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Fixtures/PostgresFactAttribute.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Extensions/JobPauseStateRestoreTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Logging/JobDispatcherLogEnrichmentTests.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/ExpiredRefreshTokenCleanupJobTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/JobManagementServiceTests.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/tests/MyProject.Component.Tests/Services/JobMutationLockTests.cs',
 				templated: false
 			}
 		]

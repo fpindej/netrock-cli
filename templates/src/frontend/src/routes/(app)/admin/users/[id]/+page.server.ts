@@ -14,11 +14,15 @@ export const load: PageServerLoad = async ({ fetch, url, params, parent }) => {
 
 	const client = createApiClient(fetch, url.origin);
 
-	const [userResult, rolesResult] = await Promise.all([
+	// The role-assignment read model needs only users.view, like the user itself, and carries
+	// every flag the page acts on, so the role and account actions follow the server's rules.
+	const [userResult, assignmentResult] = await Promise.all([
 		client.GET('/api/v1/admin/users/{id}', {
 			params: { path: { id: params.id } }
 		}),
-		client.GET('/api/v1/admin/roles')
+		client.GET('/api/v1/admin/users/{id}/role-assignment', {
+			params: { path: { id: params.id } }
+		})
 	]);
 
 	if (!userResult.response.ok) {
@@ -28,18 +32,19 @@ export const load: PageServerLoad = async ({ fetch, url, params, parent }) => {
 		);
 	}
 
-	const rolesLoadFailed = !rolesResult.response.ok;
-	if (rolesLoadFailed) {
+	// A failed assignment request does not fail the page: it renders with role and account
+	// actions locked, and `assignment` is null.
+	const assignment = assignmentResult.response.ok ? (assignmentResult.data ?? null) : null;
+	if (!assignment) {
 		console.warn(
-			`Failed to load roles list (HTTP ${rolesResult.response.status}) - ` +
-				'user detail page will render without role assignment options'
+			`Failed to load the user role assignment (HTTP ${assignmentResult.response.status}) - ` +
+				'user detail page will render with role and account actions locked'
 		);
 	}
 
 	return {
 		adminUser: userResult.data,
-		roles: rolesLoadFailed ? [] : (rolesResult.data ?? []),
-		rolesLoadFailed
+		assignment
 	};
 };
 // @end

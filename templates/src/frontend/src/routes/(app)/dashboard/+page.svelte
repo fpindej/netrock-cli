@@ -3,11 +3,14 @@
 	// @feature auth
 	import {
 		WelcomeGuide,
-		AccountStatus,
-		QuickActions
+		DeveloperGuide,
+		QuickActions,
+		AccountStatus
 	} from '$lib/components/dashboard';
 	// @end
+	// @feature !auth
 	import { DeveloperGuide } from '$lib/components/dashboard';
+	// @end
 	import * as m from '$lib/paraglide/messages';
 	// @feature auth
 	import type { PageData } from './$types';
@@ -35,12 +38,14 @@
 	<!-- @end -->
 
 	<div class="space-y-8">
+		<!-- Explainers - remove these when customizing your dashboard -->
 		<!-- @feature auth -->
 		<WelcomeGuide {user} />
 		<!-- @end -->
 		<DeveloperGuide />
-
 		<!-- @feature auth -->
+
+		<!-- Dashboard widgets -->
 		<QuickActions {user} />
 		<AccountStatus {user} />
 		<!-- @end -->

@@ -11,4 +11,5 @@ export { default as TurnstileWidget } from './TurnstileWidget.svelte';
 // @feature 2fa
 export { default as TwoFactorStep } from './TwoFactorStep.svelte';
 // @end
+export { registerFormDraft } from './register-draft';
 // @end

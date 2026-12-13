@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace MyProject.Application.Identity.Constants;
 
 /// <summary>
@@ -10,10 +8,20 @@ namespace MyProject.Application.Identity.Constants;
 /// values defined here use PascalCase for display purposes.
 /// </para>
 /// <para>
-/// Roles follow a strict hierarchy: <c>Superuser</c> (rank 3) &gt; <c>Admin</c> (rank 2) &gt; <c>User</c> (rank 1).
+/// Roles follow a strict hierarchy: <c>Superuser</c> (rank 300) &gt; <c>Admin</c> (rank 200) &gt;
+/// <c>User</c> (rank 100). The ranks are gapped so custom roles can sit between them: a custom role
+/// starts at rank 0 (a permission bundle with no hierarchy authority) and an administrator may give
+/// it a rank below their own and below every platform role's rank, for example 150 for a support
+/// role that outranks plain users.
 /// A caller can only manage users whose highest role rank is strictly lower than their own.
-/// Use <see cref="GetRoleRank"/> to resolve individual role ranks and <see cref="GetHighestRank"/>
-/// to determine a user's effective rank from their full role list.
+/// Built-in rank and other role metadata are authored in <see cref="Definitions"/>, seeded and
+/// converged into the database at startup, and read from the database at runtime; the stored rank is
+/// the only rank any check reads.
+/// </para>
+/// <para>
+/// <c>Superuser</c> is the platform operator: the only <see cref="RoleScope.Platform"/> role, and the
+/// only role that grants all permissions. <c>Admin</c>, <c>User</c> and every custom role are
+/// <see cref="RoleScope.Tenant"/> roles.
 /// </para>
 /// </summary>
 public static class AppRoles
@@ -29,44 +37,59 @@ public static class AppRoles
     public const string Admin = "Admin";
 
     /// <summary>
-    /// The highest-level administrative role. Superusers can manage all users including other admins.
+    /// The platform operator role and the highest-level administrative role. Superusers can manage
+    /// every user who does not hold this role, including admins. Nobody outranks it, so the API never
+    /// assigns it: operators are created by seeding (<c>Seed:Users</c>).
     /// </summary>
     public const string Superuser = "Superuser";
 
     /// <summary>
-    /// All defined roles, discovered automatically from <c>public const string</c> fields.
-    /// Adding a new role constant is sufficient — no manual registration required.
+    /// Declarative definitions of the built-in system roles: name, description, hierarchy rank,
+    /// scope, flags, and default permissions. The startup seeder upserts these into the database,
+    /// which is the runtime source of truth for role metadata.
     /// </summary>
-    public static readonly IReadOnlyList<string> All = typeof(AppRoles)
-        .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-        .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
-        .Select(f => (string)f.GetRawConstantValue()!)
+    public static readonly IReadOnlyList<RoleDefinition> Definitions =
+    [
+        new(
+            Superuser,
+            "Full access to every feature. Permissions are implicit and cannot be edited.",
+            Rank: 300,
+            Scope: RoleScope.Platform,
+            IsSystem: true,
+            GrantsAllPermissions: true,
+            DefaultPermissions: []),
+        new(
+            Admin,
+            "User and role administration with explicitly granted permissions.",
+            Rank: 200,
+            Scope: RoleScope.Tenant,
+            IsSystem: true,
+            GrantsAllPermissions: false,
+            // Admin gets user management + role viewing by default.
+            // Roles.Manage is deliberately excluded - by default only the platform operator role
+            // (Superuser), which grants every permission, can create/edit/delete roles.
+            DefaultPermissions:
+            [
+                AppPermissions.Users.View,
+                AppPermissions.Users.Manage,
+                AppPermissions.Users.AssignRoles,
+                AppPermissions.Roles.View
+            ]),
+        new(
+            User,
+            "Standard account with access to personal features only.",
+            Rank: 100,
+            Scope: RoleScope.Tenant,
+            IsSystem: true,
+            GrantsAllPermissions: false,
+            DefaultPermissions: [])
+    ];
+
+    /// <summary>
+    /// All built-in role names, derived from <see cref="Definitions"/>.
+    /// Adding a new <see cref="RoleDefinition"/> is sufficient - no manual registration required.
+    /// </summary>
+    public static readonly IReadOnlyList<string> All = Definitions
+        .Select(d => d.Name)
         .ToList();
-
-    /// <summary>
-    /// Returns the hierarchy rank of a single role. Higher rank means more authority.
-    /// <para>
-    /// Custom roles intentionally receive rank 0, making them assignable by any admin (rank 2+).
-    /// Custom roles act as permission bundles with no hierarchy authority — they cannot be used
-    /// to manage other users' roles.
-    /// </para>
-    /// </summary>
-    /// <param name="role">The role name.</param>
-    /// <returns>The numeric rank: Superuser=3, Admin=2, User=1, custom/unknown=0.</returns>
-    public static int GetRoleRank(string role) => role switch
-    {
-        Superuser => 3,
-        Admin => 2,
-        User => 1,
-        _ => 0
-    };
-
-    /// <summary>
-    /// Returns the highest hierarchy rank from a collection of role names.
-    /// Returns 0 if the collection is empty or contains only unknown roles.
-    /// </summary>
-    /// <param name="roles">The role names to evaluate.</param>
-    /// <returns>The highest numeric rank found.</returns>
-    public static int GetHighestRank(IEnumerable<string> roles) =>
-        roles.Select(GetRoleRank).DefaultIfEmpty(0).Max();
 }

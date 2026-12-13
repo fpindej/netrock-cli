@@ -1,9 +1,11 @@
 using FluentValidation.TestHelper;
+using MyProject.Application.Features.Admin.Dtos;
 using MyProject.WebApi.Features.Admin.Dtos.AssignRole;
 using MyProject.WebApi.Features.Admin.Dtos.CreateRole;
 using MyProject.WebApi.Features.Admin.Dtos.CreateUser;
 using MyProject.WebApi.Features.Admin.Dtos.ListUsers;
 using MyProject.WebApi.Features.Admin.Dtos.SetPermissions;
+using MyProject.WebApi.Features.Admin.Dtos.SetRolePosition;
 using MyProject.WebApi.Features.Admin.Dtos.UpdateRole;
 
 namespace MyProject.Api.Tests.Validators;
@@ -63,6 +65,18 @@ public class CreateRoleRequestValidatorTests
     public void DescriptionTooLong_ShouldFail() =>
         _validator.TestValidate(new CreateRoleRequest { Name = "Valid", Description = new string('a', 201) })
             .ShouldHaveValidationErrorFor(x => x.Description);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(150)]
+    public void NonNegativeRank_ShouldPass(int rank) =>
+        _validator.TestValidate(new CreateRoleRequest { Name = "Valid", Rank = rank })
+            .ShouldNotHaveValidationErrorFor(x => x.Rank);
+
+    [Fact]
+    public void NegativeRank_ShouldFail() =>
+        _validator.TestValidate(new CreateRoleRequest { Name = "Valid", Rank = -1 })
+            .ShouldHaveValidationErrorFor(x => x.Rank);
 }
 
 public class UpdateRoleRequestValidatorTests
@@ -89,6 +103,16 @@ public class UpdateRoleRequestValidatorTests
     public void NameTooLong_ShouldFail() =>
         _validator.TestValidate(new UpdateRoleRequest { Name = new string('a', 51) })
             .ShouldHaveValidationErrorFor(x => x.Name);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(150)]
+    public void RankOnly_ShouldPass(int rank) =>
+        _validator.TestValidate(new UpdateRoleRequest { Rank = rank }).ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void NegativeRank_ShouldFail() =>
+        _validator.TestValidate(new UpdateRoleRequest { Rank = -1 }).ShouldHaveValidationErrorFor(x => x.Rank);
 }
 
 public class SetPermissionsRequestValidatorTests
@@ -191,4 +215,48 @@ public class ListUsersRequestValidatorTests
     public void SearchTooLong_ShouldFail() =>
         _validator.TestValidate(new ListUsersRequest { Search = new string('a', 201) })
             .ShouldHaveValidationErrorFor(x => x.Search);
+}
+
+public class SetRolePositionRequestValidatorTests
+{
+    private readonly SetRolePositionRequestValidator _validator = new();
+
+    [Theory]
+    [InlineData(RolePlacement.Above)]
+    [InlineData(RolePlacement.SameAs)]
+    [InlineData(RolePlacement.Below)]
+    public void AnchoredPlacementWithAnchor_ShouldPass(RolePlacement placement) =>
+        _validator.TestValidate(new SetRolePositionRequest { AnchorRoleId = Guid.NewGuid(), Placement = placement })
+            .ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void NoAuthorityWithoutAnchor_ShouldPass() =>
+        _validator.TestValidate(new SetRolePositionRequest { Placement = RolePlacement.NoAuthority })
+            .ShouldNotHaveAnyValidationErrors();
+
+    [Theory]
+    [InlineData(RolePlacement.Above)]
+    [InlineData(RolePlacement.SameAs)]
+    [InlineData(RolePlacement.Below)]
+    public void AnchoredPlacementWithoutAnchor_ShouldFail(RolePlacement placement) =>
+        _validator.TestValidate(new SetRolePositionRequest { Placement = placement })
+            .ShouldHaveValidationErrorFor(x => x.AnchorRoleId);
+
+    [Fact]
+    public void EmptyAnchor_ShouldFail() =>
+        _validator.TestValidate(new SetRolePositionRequest { AnchorRoleId = Guid.Empty, Placement = RolePlacement.Above })
+            .ShouldHaveValidationErrorFor(x => x.AnchorRoleId);
+
+    [Fact]
+    public void NoAuthorityWithAnchor_ShouldFail() =>
+        _validator.TestValidate(new SetRolePositionRequest
+            {
+                AnchorRoleId = Guid.NewGuid(), Placement = RolePlacement.NoAuthority
+            })
+            .ShouldHaveValidationErrorFor(x => x.AnchorRoleId);
+
+    [Fact]
+    public void UndefinedPlacement_ShouldFail() =>
+        _validator.TestValidate(new SetRolePositionRequest { AnchorRoleId = Guid.NewGuid(), Placement = (RolePlacement)7 })
+            .ShouldHaveValidationErrorFor(x => x.Placement);
 }

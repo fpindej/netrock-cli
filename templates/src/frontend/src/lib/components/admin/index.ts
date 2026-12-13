@@ -1,13 +1,17 @@
 // @feature admin
 export { default as UserTable } from './UserTable.svelte';
 export { default as UserDetailCards } from './UserDetailCards.svelte';
-export { default as RoleCardGrid } from './RoleCardGrid.svelte';
+export { default as RoleLadder } from './RoleLadder.svelte';
+export { default as RoleAuthorityBanner } from './RoleAuthorityBanner.svelte';
+export { default as RankRulesPanel } from './RankRulesPanel.svelte';
 export { default as Pagination } from './Pagination.svelte';
 export { default as AccountInfoCard } from './AccountInfoCard.svelte';
 export { default as RoleManagement } from './RoleManagement.svelte';
+export { default as RankRelationBanner } from './RankRelationBanner.svelte';
 export { default as AccountActions } from './AccountActions.svelte';
 export { default as UserManagementCard } from './UserManagementCard.svelte';
 export { default as CreateRoleDialog } from './CreateRoleDialog.svelte';
+export { default as RolePlacementDialog } from './RolePlacementDialog.svelte';
 export { default as CreateUserDialog } from './CreateUserDialog.svelte';
 export { default as RolePermissionEditor } from './RolePermissionEditor.svelte';
 export { default as RoleDetailsCard } from './RoleDetailsCard.svelte';
@@ -25,4 +29,5 @@ export { default as AuditTrailCard } from './AuditTrailCard.svelte';
 // @feature oauth
 export { default as OAuthProviderCard } from './OAuthProviderCard.svelte';
 // @end
+export { default as RolePositionCard } from './RolePositionCard.svelte';
 // @end

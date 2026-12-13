@@ -20,7 +20,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test"
         };
@@ -34,6 +34,7 @@ public class AuthenticationOptionsValidationTests
     [InlineData("")]
     [InlineData("short")]
     [InlineData("this-key-is-exactly-31-chars!!!")]
+    [InlineData("this-key-is-63-chars-one-below-the-hmac-sha256-minimum-of-64!!!")]
     public void JwtOptions_Key_EmptyOrTooShort_ReturnsError(string key)
     {
         var options = new AuthenticationOptions.JwtOptions
@@ -57,7 +58,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "MyProjectIssuer",
             Audience = "test"
         };
@@ -74,7 +75,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = issuer!,
             Audience = "test"
         };
@@ -93,7 +94,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "MyProjectAudience"
         };
@@ -110,7 +111,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = audience!
         };
@@ -132,7 +133,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test",
             AccessTokenLifetime = TimeSpan.FromMinutes(minutes)
@@ -151,7 +152,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test",
             AccessTokenLifetime = TimeSpan.FromMinutes(minutes)
@@ -268,6 +269,51 @@ public class AuthenticationOptionsValidationTests
 
     #endregion
 
+    #region RefreshTokenOptions.ReuseGracePeriod
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(30)]
+    [InlineData(120)]
+    public void RefreshTokenOptions_ReuseGracePeriod_ValidSeconds_NoErrors(int seconds)
+    {
+        var options = new AuthenticationOptions.JwtOptions.RefreshTokenOptions
+        {
+            ReuseGracePeriod = TimeSpan.FromSeconds(seconds)
+        };
+
+        var results = Validate(options);
+
+        Assert.DoesNotContain(results, r => r.MemberNames.Contains(nameof(AuthenticationOptions.JwtOptions.RefreshTokenOptions.ReuseGracePeriod)));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(121)]
+    [InlineData(3600)]
+    public void RefreshTokenOptions_ReuseGracePeriod_OutOfRange_ReturnsError(int seconds)
+    {
+        var options = new AuthenticationOptions.JwtOptions.RefreshTokenOptions
+        {
+            ReuseGracePeriod = TimeSpan.FromSeconds(seconds)
+        };
+
+        var results = Validate(options);
+
+        Assert.Contains(results, r => r.MemberNames.Contains(nameof(AuthenticationOptions.JwtOptions.RefreshTokenOptions.ReuseGracePeriod)));
+    }
+
+    [Fact]
+    public void RefreshTokenOptions_ReuseGracePeriod_DefaultsTo30Seconds()
+    {
+        var options = new AuthenticationOptions.JwtOptions.RefreshTokenOptions();
+
+        Assert.Equal(TimeSpan.FromSeconds(30), options.ReuseGracePeriod);
+    }
+
+    #endregion
+
     #region EmailTokenOptions.TokenLengthInBytes
 
     [Theory]
@@ -349,7 +395,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test",
             SecurityStampClaimType = claimType
@@ -379,7 +425,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test",
             SecurityStampClaimType = claimType
@@ -395,7 +441,7 @@ public class AuthenticationOptionsValidationTests
     {
         var options = new AuthenticationOptions.JwtOptions
         {
-            Key = "ThisIsATestSigningKeyWithAtLeast32Chars!",
+            Key = "ThisIsATestSigningKeyThatIsAtLeast64CharactersLongForTestFixtures!",
             Issuer = "test",
             Audience = "test",
             SecurityStampClaimType = string.Empty

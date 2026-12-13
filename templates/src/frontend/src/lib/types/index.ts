@@ -10,6 +10,18 @@ export type User = components['schemas']['UserResponse'];
 // @feature admin
 export type AdminUser = components['schemas']['AdminUserResponse'];
 export type AdminRole = components['schemas']['AdminRoleResponse'];
+export type RoleScope = components['schemas']['RoleScope'];
+export type RoleLockReason = components['schemas']['RoleLockReason'];
+export type CallerRoleAuthority = components['schemas']['CallerRoleAuthorityResponse'];
+export type RolePlacementOption = components['schemas']['RolePlacementOptionResponse'];
+export type RolePlacementLockReason = components['schemas']['RolePlacementLockReason'];
+export type UserRoleAssignment = components['schemas']['UserRoleAssignmentResponse'];
+export type UserHierarchyRelation = components['schemas']['UserHierarchyRelation'];
+export type AssignedRole = components['schemas']['AssignedRoleResponse'];
+export type AssignableRole = components['schemas']['AssignableRoleResponse'];
+export type RoleAssignmentLockReason = components['schemas']['RoleAssignmentLockReason'];
+export type CreateRoleRequest = components['schemas']['CreateRoleRequest'];
+export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest'];
 export type PermissionGroup = components['schemas']['PermissionGroupResponse'];
 // @end
 // @feature audit

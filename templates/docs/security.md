@@ -1,0 +1,723 @@
+# Security
+
+> **Covers:** what this codebase protects, how it does it, and what you still own. **Read this if:** you adopt this codebase, review its security, call its API, or change auth or role code.
+
+**TL;DR**
+<!-- @feature auth -->
+- Browser sessions use HttpOnly cookies with rotating refresh tokens and reuse detection.
+<!-- @end -->
+<!-- @feature 2fa -->
+<!-- @feature oauth -->
+<!-- @feature oauth:google -->
+<!-- @feature oauth:github -->
+<!-- @feature oauth:microsoft -->
+<!-- @feature oauth:apple -->
+<!-- @feature oauth:discord -->
+<!-- @feature oauth:facebook -->
+<!-- @feature oauth:gitlab -->
+<!-- @feature oauth:linkedin -->
+<!-- @feature oauth:slack -->
+<!-- @feature oauth:twitch -->
+- Two-factor authentication (TOTP) is optional; 10 OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @feature !oauth:twitch -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:slack -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:linkedin -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:gitlab -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:facebook -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:discord -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:apple -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:microsoft -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:github -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:google -->
+- Two-factor authentication (TOTP) is optional; OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth -->
+- Two-factor authentication (TOTP) is optional.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !2fa -->
+<!-- @feature oauth -->
+<!-- @feature oauth:google -->
+<!-- @feature oauth:github -->
+<!-- @feature oauth:microsoft -->
+<!-- @feature oauth:apple -->
+<!-- @feature oauth:discord -->
+<!-- @feature oauth:facebook -->
+<!-- @feature oauth:gitlab -->
+<!-- @feature oauth:linkedin -->
+<!-- @feature oauth:slack -->
+<!-- @feature oauth:twitch -->
+- 10 OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @feature !oauth:twitch -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:slack -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:linkedin -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:gitlab -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:facebook -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:discord -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:apple -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:microsoft -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:github -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth:google -->
+- OAuth providers keep their credentials encrypted in the database.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth -->
+<!-- @end -->
+<!-- @end -->
+<!-- @feature auth -->
+- Authorization combines permissions with role levels and is enforced only on the server. The frontend mirrors it for display.
+<!-- @end -->
+<!-- @feature auth -->
+- PII is masked on the server unless the caller holds `users.view_pii`.
+<!-- @end -->
+<!-- @feature auth -->
+- Some decisions are yours: Data Protection keys are unencrypted at rest and the security stamp cache is per process. See [What You Still Own](#what-you-still-own).
+<!-- @end -->
+<!-- @feature !auth -->
+- There is no authentication: every endpoint is public. Security headers, the CORS startup guard, `Origin` checks, rate limits and input validation still apply to every request.
+<!-- @end -->
+
+<!-- @feature auth -->
+## What You Still Own
+
+| Topic | What the template does |
+|---|---|
+| Data Protection keys | Stores them **unencrypted** in `auth.DataProtectionKeys`. Encrypt them or restrict database read access: see [Data Protection key ring](#data-protection-key-ring). |
+| More than one API instance | Each process caches the security stamp for up to 5 minutes and evicts only its own entry, so another instance can accept a revoked access token for up to 5 minutes. |
+<!-- @feature oauth -->
+| OAuth state | Marked used before the code exchange, without a concurrency token: this narrows but does not close a race between two simultaneous callbacks. |
+<!-- @end -->
+<!-- @feature email -->
+<!-- @feature jobs -->
+| Queued emails | When email and job scheduling are both enabled, rendered emails (reset links included) are stored as Hangfire job payloads in the database until the jobs expire: see [Before You Ship](before-you-ship.md#email). |
+<!-- @end -->
+<!-- @end -->
+
+Full production checklist: [Before You Ship](before-you-ship.md).
+
+## Sign-in and Sessions
+
+A session is a short-lived access token plus a refresh token that rotates on every use.
+
+Sign-in, request validation and refresh token rotation, including what happens when a used refresh token comes back.
+
+<!-- @feature frontend -->
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant P as SvelteKit proxy
+    participant A as API
+    participant C as Stamp cache
+    participant D as PostgreSQL
+
+    B->>P: POST /api/auth/login
+    P->>A: forward
+    A->>D: store refresh token (hashed)
+    A-->>P: access + refresh cookies
+    P-->>B: forward response
+
+    B->>P: any API call
+    P->>A: forward cookies
+    A->>C: current stamp hash (5 min)
+    Note over A: stamp differs: 401
+
+    B->>P: POST /api/auth/refresh
+    P->>A: forward refresh cookie
+    alt not used yet
+        A->>D: mark used + insert successor (one save)
+        A-->>P: new cookies
+    else reused within grace, under cap
+        A->>D: insert sibling token
+        A-->>P: new cookies
+    else reused outside grace or over cap
+        A->>D: revoke all sessions, rotate stamp
+        A->>C: evict cached stamp
+        A-->>P: 401, cookies deleted
+    end
+    P-->>B: forward response
+```
+<!-- @end -->
+<!-- @feature !frontend -->
+```mermaid
+sequenceDiagram
+    participant B as Client
+    participant A as API
+    participant C as Stamp cache
+    participant D as PostgreSQL
+
+    B->>A: POST /api/auth/login
+    A->>D: store refresh token (hashed)
+    A-->>B: access + refresh cookies
+
+    B->>A: any API call
+    A->>C: current stamp hash (5 min)
+    Note over A: stamp differs: 401
+
+    B->>A: POST /api/auth/refresh
+    alt not used yet
+        A->>D: mark used + insert successor (one save)
+        A-->>B: new cookies
+    else reused within grace, under cap
+        A->>D: insert sibling token
+        A-->>B: new cookies
+    else reused outside grace or over cap
+        A->>D: revoke all sessions, rotate stamp
+        A->>C: evict cached stamp
+        A-->>B: 401, cookies deleted
+    end
+```
+<!-- @end -->
+
+- **Cookies** are HttpOnly, Secure and `SameSite=None`, so production requires HTTPS.
+- **Lifetime.** "Remember me" keeps the refresh token 7 days by default; without it, the session lasts 24 hours and its cookies clear when the browser closes. Refreshing never extends the original absolute expiry.
+<!-- @feature admin -->
+<!-- @feature 2fa -->
+- **Reuse grace period.** `Authentication:Jwt:RefreshToken:ReuseGracePeriod` (default 30 seconds, 0 to 2 minutes, `0` disables) absorbs concurrent refreshes from several tabs or SSR, with at most 5 sibling tokens per used token. Every successor and sibling has its own window and cap. Reuse outside that window or past the cap, logout, password change or reset, admin lock and admin 2FA disable revoke every session and rotate the security stamp.
+<!-- @end -->
+<!-- @feature !2fa -->
+- **Reuse grace period.** `Authentication:Jwt:RefreshToken:ReuseGracePeriod` (default 30 seconds, 0 to 2 minutes, `0` disables) absorbs concurrent refreshes from several tabs or SSR, with at most 5 sibling tokens per used token. Every successor and sibling has its own window and cap. Reuse outside that window or past the cap, logout, password change or reset and admin lock revoke every session and rotate the security stamp.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !admin -->
+<!-- @feature 2fa -->
+- **Reuse grace period.** `Authentication:Jwt:RefreshToken:ReuseGracePeriod` (default 30 seconds, 0 to 2 minutes, `0` disables) absorbs concurrent refreshes from several tabs or SSR, with at most 5 sibling tokens per used token. Every successor and sibling has its own window and cap. Reuse outside that window or past the cap, logout and password change or reset revoke every session and rotate the security stamp.
+<!-- @end -->
+<!-- @feature !2fa -->
+- **Reuse grace period.** `Authentication:Jwt:RefreshToken:ReuseGracePeriod` (default 30 seconds, 0 to 2 minutes, `0` disables) absorbs concurrent refreshes from several tabs or SSR, with at most 5 sibling tokens per used token. Every successor and sibling has its own window and cap. Reuse outside that window or past the cap, logout and password change or reset revoke every session and rotate the security stamp.
+<!-- @end -->
+<!-- @end -->
+- **Role and permission changes** rotate the security stamp but keep refresh tokens, so the client refreshes silently into the new permissions.
+
+Details: [Security stamp validation](#security-stamp-validation) and [Refresh token concurrency](#refresh-token-concurrency).
+
+<!-- @feature 2fa -->
+## Two-Factor Authentication
+
+Two-factor authentication adds a TOTP code (RFC 6238, any authenticator app) after the password.
+
+Two-factor login: the password step returns a short-lived challenge, and a TOTP or recovery code redeems it for tokens.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant I as ASP.NET Identity
+    participant DB as Database
+    C->>A: POST /api/auth/login<br/>(password, rememberMe)
+    A->>I: check password
+    Note over A,I: repeated failed passwords<br/>lock the account
+    I-->>A: password ok, 2FA enabled
+    A->>DB: save TwoFactorChallenge<br/>(SHA-256 hash, short-lived, rememberMe)
+    A-->>C: RequiresTwoFactor + ChallengeToken
+    C->>A: POST /api/auth/two-factor/login (TOTP)<br/>or /login/recovery (recovery code)
+    A->>DB: find challenge by token hash
+    alt unknown, used or expired
+        A-->>C: 401 two_factor_challenge_not_found
+    else too many failed attempts
+        A-->>C: 401 two_factor_challenge_locked
+    else challenge valid
+        A->>I: verify TOTP or redeem recovery code
+        alt wrong code
+            A->>DB: FailedAttempts + 1
+            A-->>C: 401 two_factor_invalid_code<br/>or two_factor_recovery_code_invalid
+        else code ok
+            A->>DB: mark challenge used
+            A-->>C: access + refresh tokens<br/>(persistence from rememberMe)
+        end
+    end
+```
+
+- The challenge is single-use and short-lived. Wrong codes count against it, and after too many it locks (`two_factor_challenge_locked`). An unknown, used or expired challenge returns `two_factor_challenge_not_found`.
+- TOTP codes go to `/api/auth/two-factor/login`, recovery codes to `/api/auth/two-factor/login/recovery`.
+- Setup generates 10 single-use recovery codes.
+<!-- @feature admin -->
+- Admins with `users.manage_2fa` can disable 2FA for a locked-out user; this revokes the user's sessions and emails them.
+<!-- @end -->
+<!-- @feature oauth -->
+- OAuth logins skip 2FA: the provider already authenticated the user.
+<!-- @end -->
+
+<!-- @end -->
+<!-- @feature oauth -->
+## External Login (OAuth)
+
+The app runs the OAuth 2.0 authorization code flow itself over `HttpClient`, not through ASP.NET authentication middleware. Provider credentials are encrypted in the database and editable in the admin UI without a redeploy. Flow and linking rules: [OAuth flow](#oauth-flow).
+
+<!-- @end -->
+## Authorization
+
+Every endpoint that needs authority declares `[RequirePermission]` with an atomic permission such as `users.view`, `users.manage` or `roles.manage`.
+
+- **One check.** `PermissionEvaluator` (Application layer) alone decides whether held permissions cover a required one; the policy handler, `IUserContext.HasPermission`, the escalation guard, the user assignment rule and role management delegate to it.
+- **The server decides.** The frontend uses the same claims for route guards, navigation and conditional rendering only.
+
+<!-- @feature admin -->
+### Admin Actions on Users and Roles
+
+The main authority checks for an admin change to a user or role, and the error each failure returns. Self-action and system role guards run first; the platform operator lockout guard runs after these checks. Neither is shown.
+
+```mermaid
+flowchart TD
+    A["Admin change to an existing user or role<br/>(not a description-only edit of a role you hold)"] --> P(["Caller holds the endpoint permission?"])
+    P -- no --> D1["403 ProblemDetails"]
+    P -- yes --> L(["Caller's level strictly above the target user's or role's?"])
+    L -- no --> D2["400 admin_hierarchy_insufficient<br/>or roles_rank_insufficient"]
+    L -- "yes, assigning a role" --> R(["Role below the caller's level?"])
+    L -- "yes, managing a role" --> E(["Caller holds every permission the role grants?"])
+    R -- no --> D3["400 admin_role_assign_above_rank"]
+    R -- yes --> E
+    E -- no --> D4["403 admin_role_assign_escalation<br/>or roles_target_permissions_unheld"]
+    E -- "yes, assigning" --> V(["Role is ranked and the user's email is unverified?"])
+    V -- yes --> D5["400 admin_email_verification_required"]
+    V -- no --> OK["Allowed (other checks apply)"]
+    E -- "yes, managing a role" --> OK
+    L -- "yes, other user actions" --> OK
+```
+
+- Assigning a role also requires that the role is below your level, that you hold every permission it grants, and, for a ranked role, that the user's email is verified.
+- A description-only edit of a role you hold still needs `roles.manage` but skips the level and permission checks; renames and rank changes never do.
+- Registration still gives new, unverified accounts the `User` role.
+- You cannot lock or delete yourself, or remove your own roles.
+- No operation may leave the system without a Superuser, the platform operator.
+
+Full rules and codes: [Role management rules](#role-management-rules), [User role-assignment read model](#user-role-assignment-read-model) and [Authorization error codes](#authorization-error-codes).
+
+<!-- @end -->
+### Role Levels
+
+Roles are ordered in levels. To manage a user or a role, your level must be strictly above theirs.
+
+How the built-in roles are ordered and where custom roles fit; each outranks arrow points to a lower level.
+
+```mermaid
+flowchart TB
+    subgraph platform["Platform"]
+        SU["Superuser<br/>platform operator, all permissions"]
+    end
+    subgraph tenant["Tenant levels"]
+        AD["Admin"]
+        US["User"]
+        LOW["Lowest level: no hierarchy authority<br/>(custom role default, users without roles)"]
+        CU["Custom roles<br/>at any level below Superuser"]
+    end
+    SU -- outranks --> AD
+    AD -- outranks --> US
+    US -- outranks --> LOW
+    SU -- outranks --> CU
+    CU -. "default level" .-> LOW
+```
+
+Nobody outranks the Superuser, so the API never assigns it: operators come from `Seed:Users`.
+
+> **API rank.** The API exposes levels as a numeric `rank` (`auth.Roles.Rank`): Superuser 300, Admin 200, User 100, lowest level 0. Custom roles use 0 to 299. A user's rank is the highest among their roles (0 without roles).
+
+## PII Compliance
+
+- **Server-side masking.** Email and phone are visible only with `users.view_pii`; everyone else gets masked values (`j***@g***.com`, `***`). Users always see their own data.
+<!-- @feature admin -->
+- **No PII oracles.** Without `users.view_pii`, admin user search matches only first and last name and orders by last name, first name and id, so neither count nor order reveals whether an email has an account (`AdminUserQueryExtensions`).
+<!-- @end -->
+- **Logs.** The request-completion log omits the query string (it can carry PII such as an admin search term), and log events name the acting user by id only. See [Actors in logs](#actors-in-logs).
+- **Tokens.** The access token carries the user's email claim.
+
+<!-- @end -->
+## Transport, CORS and CSRF
+
+- **Security headers** on every API response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`. HSTS outside Development.
+<!-- @feature frontend -->
+<!-- @feature captcha -->
+- **CSP:** SvelteKit sets a nonce-mode CSP with `script-src` locked down and Cloudflare Turnstile allowed.
+<!-- @end -->
+<!-- @feature !captcha -->
+- **CSP:** SvelteKit sets a nonce-mode CSP with `script-src` locked down.
+<!-- @end -->
+<!-- @end -->
+- **CORS startup guard:** the API refuses to start with `AllowAllOrigins` outside Development.
+<!-- @feature frontend -->
+- **CSRF:** the SvelteKit proxy validates `Origin` on `POST`, `PUT`, `PATCH` and `DELETE`. The API's `OriginValidationMiddleware` validates it on requests sent directly to the API (the proxy does not forward `Origin`). Requests without an `Origin` header are allowed.
+<!-- @end -->
+<!-- @feature !frontend -->
+- **CSRF:** the API's `OriginValidationMiddleware` validates `Origin` on `POST`, `PUT`, `PATCH` and `DELETE`. Requests without an `Origin` header are allowed.
+<!-- @end -->
+
+## Rate Limits
+
+- A global limit plus fixed-window policies for registration, auth, sensitive operations and admin mutations, partitioned by user or client IP.
+- Review the defaults in `appsettings.json` for your traffic.
+- Behind a reverse proxy, configure the trusted proxy networks so rate limiting sees real client IPs. See [Before You Ship](before-you-ship.md#proxy-trust).
+
+## Input Validation
+
+The backend validates every request with FluentValidation, even when the frontend already did. Data Annotations on request DTOs flow into the OpenAPI spec.
+
+## Data Protection & Audit
+
+<!-- @feature audit -->
+<!-- @feature auth -->
+<!-- @feature oauth -->
+<!-- @feature 2fa -->
+<!-- @feature admin -->
+<!-- @feature jobs -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records logins, registration, password, role, OAuth and 2FA changes, and admin actions (constants in `AuditActions.cs`). Platform actions (job management, OAuth provider configuration) record their actor and `authorityScope: "platform"`.
+<!-- @end -->
+<!-- @feature !jobs -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !admin -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !2fa -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !oauth -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !auth -->
+- **Audit trail.** Append-only `audit.AuditEvents` with JSONB metadata records security-sensitive actions (constants in `AuditActions.cs`).
+<!-- @end -->
+<!-- @end -->
+- **Soft delete is opt-in.** `BaseEntity` gives entities you add soft-delete and audit fields (`CreatedAt/By`, `UpdatedAt/By`, `DeletedAt/By`) via an interceptor and query filter. No shipped entity uses it yet; users are hard-deleted and audit rows survive (no foreign key).
+- **Dev config stripping.** `appsettings.Development.json` and `appsettings.Testing.json` are excluded from production Docker images.
+
+<!-- @feature auth -->
+### Data Protection key ring
+
+Identity signs password reset, email verification and invitation tokens with the ASP.NET Data Protection key ring, stored in `auth.DataProtectionKeys` under a fixed application name that changes only when the project is renamed. Links therefore survive redeploys and validate on every instance. Changing the name or deleting the rows invalidates every outstanding link.
+
+> **Unencrypted at rest: you decide.** Anyone who can read `auth.DataProtectionKeys` can forge Identity tokens for any user, so database read access is as sensitive as the signing key itself.
+
+The template does not encrypt the keys because that needs a secret it cannot provision for you. To add it, chain `ProtectKeysWithCertificate` (an X.509 certificate from your secrets store, available to every instance) or a key management service such as `ProtectKeysWithAzureKeyVault` onto the `AddDataProtection()` call in `src/backend/MyProject.Infrastructure/Features/Authentication/Extensions/ServiceCollectionExtensions.cs`.
+
+Rows written before you add encryption stay in plain text until you delete them, which invalidates the links they signed.
+
+<details>
+<summary>Rotation, retention and log levels</summary>
+
+- **Warnings.** Unencrypted key creation logs a `No XML encryptor configured` Warning, but production filters `Microsoft.AspNetCore` below Error, so its absence there does not mean the keys are encrypted.
+- **Retention.** Each rotation (every 90 days by default) adds a row, and backups keep them. Delete a row once its expiration is further in the past than your longest token lifetime.
+- **Log level.** The key repository logs each key's full XML at Debug, so keep the `Microsoft.AspNetCore` Serilog override above Debug in every `appsettings*.json`. An API test covers the base settings; nothing checks `appsettings.Development.json`, which sets `Default` to Debug.
+
+</details>
+
+<!-- @end -->
+## Reporting a Vulnerability
+
+Report security issues privately: see [SECURITY.md](../SECURITY.md).
+
+<!-- @feature auth -->
+## Deep Reference
+
+Everything below is reference detail for contributors and API consumers.
+
+<!-- @feature oauth -->
+### OAuth flow
+
+OAuth login: a hashed, single-use state ties the provider callback to the challenge, then the API signs in, links or creates the account.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+<!-- @feature frontend -->
+    participant F as SvelteKit
+<!-- @end -->
+<!-- @feature !frontend -->
+    participant F as Client app
+<!-- @end -->
+    participant A as API
+    participant DB as Database
+    participant P as OAuth provider
+    B->>F: POST /api/auth/external/challenge
+    F->>A: proxy request
+    A->>DB: save state hash (10 min)
+    A-->>F: authorizationUrl with state
+    F-->>B: authorizationUrl
+    B->>P: sign in and consent
+    P-->>B: redirect to /oauth/callback
+    B->>F: GET /oauth/callback
+    F->>A: POST /api/auth/external/callback
+    A->>DB: find and mark state used
+    A->>P: exchange code for user info
+    alt login already linked
+        alt not signed in
+            A-->>F: tokens (sign in, unless locked)
+        else signed in as that user
+            A-->>F: no change
+        else signed in as another user
+            A-->>F: rejected
+        end
+    else signed in
+        A->>DB: link provider
+        A-->>F: linked (no new tokens)
+    else email matches, verified on both sides
+        A->>DB: auto-link provider
+        A-->>F: tokens (sign in, unless locked)
+    else email matches, unverified on either side
+        A-->>F: rejected
+    else no user with that email
+        A->>DB: create user, link provider
+        A-->>F: tokens (sign in)
+    end
+    F-->>B: redirect to dashboard or settings
+```
+
+- **State** is random, stored only as a SHA-256 hash, valid for 10 minutes and usable once.
+- **Auto-link** requires a verified local email and a provider-verified email; otherwise the sign-in is rejected and no duplicate account is created.
+- **Linking while signed in.** The provider is linked to your account and no new tokens are issued. If that provider login is already linked to a different user, it is rejected.
+- **Credentials** are encrypted with AES-256-GCM using a configurable key and cached decrypted in memory for 5 minutes per provider. Only the enabled flag, client ID and secret are editable; scopes and endpoints are fixed in code.
+- **Test connection** lets the platform operator check credentials without a real login: it sends a dummy authorization code to the provider's token endpoint and expects invalid-grant rather than a credentials error.
+
+<!-- @end -->
+<!-- @feature admin -->
+### Authorization error codes
+
+All failures are ProblemDetails with the `code` below. Assigning a role at or above your level (400) is in the [admin actions diagram](#admin-actions-on-users-and-roles), and `admin_user_not_found` (404) under [User audit trail](#multitenancy-seam).
+
+<details>
+<summary>Error code table</summary>
+
+| Rule | Code | Status |
+|---|---|---|
+| Caller's level not strictly above the target user's | `admin_hierarchy_insufficient` | 400 on changes, 403 on the audit-trail read |
+| Ranked role, user's email unverified | `admin_email_verification_required` | 400 |
+| Caller's level not strictly above the role's, or new rank not below the caller's | `roles_rank_insufficient` | 400 |
+| Role grants a permission the caller lacks (update, delete, set permissions) | `roles_target_permissions_unheld` | 403 |
+| New rank at or above the lowest platform role rank | `roles_rank_out_of_range` | 400 |
+| Rank change on a built-in role | `roles_system_role_rank_cannot_be_changed` | 400 |
+| Rank raised above the lowest level while a holder is unverified | `roles_rank_requires_verified_holders` | 400 |
+| Platform permission on a tenant role | `roles_platform_permission_not_assignable` | 400 |
+| Holders kept changing during a permission save; nothing changed, retry | `roles_permissions_update_conflict` | 400 |
+| Role move anchor missing or a platform role | `roles_position_anchor_not_found` | 400 |
+| No rank free at the chosen place, even after shifting the roles the caller manages | `roles_position_no_room` | 400 |
+| Roles kept changing during a role move; nothing changed, refetch the placements and retry | `roles_position_conflict` | 400 |
+
+</details>
+
+<!-- @end -->
+<!-- @feature auth -->
+### Security stamp validation
+
+- The access token carries a SHA-256 hash of the security stamp, checked on every request.
+- Changing a role's permissions or scope rotates its holders' stamps in the same transaction.
+- Holders rotate in chunks, each read right before saving, so routine concurrent row changes (a failed login, for example) only retry that chunk and cannot block a change to a widely held role.
+- Persistent conflicts retry the whole change from fresh rows. After the last attempt, set-permissions returns `roles_permissions_update_conflict` with nothing changed, and the startup seeder aborts naming the role.
+
+### Refresh token concurrency
+
+<details>
+<summary>How rotation and revocation stay correct under concurrent requests</summary>
+
+- Claiming a token and inserting its successor share one transaction guarded by optimistic concurrency (`Used`, `Invalidated`, `ReissueCount`), so two refreshes cannot both rotate a token and a concurrent revocation cannot miss the successor.
+- Revocation cannot be aborted by a client disconnect: it observes no cancellation token and rotates the stamp on the database context, not through `UserManager` (which cancels on `RequestAborted`).
+- Stamp rotation runs even if token invalidation fails, retries on conflicts, and fails loudly (logged and thrown). The cached stamp is always evicted.
+<!-- @feature jobs -->
+- The cleanup job deletes used tokens about 1 hour after use; a replay after that gets a plain 401 without revocation.
+<!-- @end -->
+
+</details>
+
+### Role and permission scope
+
+<!-- @feature jobs -->
+<!-- @feature oauth -->
+- Every role is `Tenant` or `Platform` scope, and every permission class declares its scope with `[PermissionScope]`. `jobs.*` and `oauth_providers.*` are platform; `users.*` and `roles.*` are tenant. Custom roles are always tenant.
+<!-- @end -->
+<!-- @feature !oauth -->
+- Every role is `Tenant` or `Platform` scope, and every permission class declares its scope with `[PermissionScope]`. `jobs.*` is platform; `users.*` and `roles.*` are tenant. Custom roles are always tenant.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !jobs -->
+<!-- @feature oauth -->
+- Every role is `Tenant` or `Platform` scope, and every permission class declares its scope with `[PermissionScope]`. `oauth_providers.*` is platform; `users.*` and `roles.*` are tenant. Custom roles are always tenant.
+<!-- @end -->
+<!-- @feature !oauth -->
+- Every role is `Tenant` or `Platform` scope, and every permission class declares its scope with `[PermissionScope]`. `users.*` and `roles.*` are tenant. Custom roles are always tenant.
+<!-- @end -->
+<!-- @end -->
+- A tenant role never grants a platform permission: the API rejects the assignment, and every reader of stored role claims applies `RolePermissionPolicy.Effective`, which also drops unknown values.
+- The Superuser gets a single wildcard `*` claim at token generation instead of stored permissions.
+
+<details>
+<summary>Startup validation and revocation rules</summary>
+
+- Startup fails unless: no role definition has a negative rank; only platform roles grant all permissions; every platform role is a system role ranked above every tenant role (otherwise tenant holders could manage a platform operator); the platform operator role ranks highest; no tenant role lists a platform permission among its defaults.
+<!-- @feature admin -->
+- Invalid stored roles (bad `Scope`, out-of-range tenant rank per `RoleRankRules`, `GrantsAllPermissions` on a tenant role) stop startup, and stored platform grants on tenant roles are revoked with an audit row. See [Database and First Start](multitenancy.md#database-and-first-start).
+<!-- @end -->
+<!-- @feature !admin -->
+- Invalid stored roles (bad `Scope`, out-of-range tenant rank per `RoleRankRules`, `GrantsAllPermissions` on a tenant role) stop startup, and stored platform grants on tenant roles are revoked with an audit row.
+<!-- @end -->
+
+</details>
+
+<!-- @feature admin -->
+### Role management rules
+
+On top of the [error code table](#authorization-error-codes):
+
+- **Description-only edits** of a role you hold skip the level and permission checks; renames and rank changes never do.
+- **A role at the lowest level** needs only `roles.manage` to create, because it grants nothing.
+- **Assignment and re-rank race.** Assigning a custom role writes its concurrency stamp, so a concurrent assignment and re-rank cannot both succeed and an unverified user cannot slip past the check.
+- **Rank is never cached.** It is read from the database on every request and lives in no token, so a rank change rotates no stamps and applies on the next request.
+- **System roles** (`IsSystem`) cannot be deleted or renamed; the Superuser's permission set cannot be edited.
+- You cannot grant a permission you do not hold.
+- **Read models match the mutations.** The role list and detail report `canManage`, `canEditDescription`, `heldByCaller` and the first `lockReason` (rank above, rank equal, permissions not held, then `roles.manage` not held) from the same pure rule the mutations enforce (`RoleManageAuthority`), so a flag never disagrees with a mutation's outcome (`RoleAuthorityParityTests`).
+- **Read model bounds.** `rankRange` and the caller's `newRoleRankRange` are the bounds `roles_rank_insufficient` and `roles_rank_out_of_range` enforce; `hasUnverifiedHolders` is `true` exactly when raising the rank would fail with `roles_rank_requires_verified_holders`; `grantablePermissions` is exactly what set-permissions accepts. `missingPermissions` is listed only for a permissions lock and never contains `*` (a role that grants everything shows the reason and an empty list).
+- **No operator flag, no logging on reads.** No response says whether the caller is the operator (`limitedByCeiling` only says which bound applies). Read models are uncached and never log a refusal.
+
+### Role placement
+
+`PUT /api/v1/admin/roles/{id}/position` (`roles.manage`, `AdminMutations` rate limit) moves a custom role relative to another tenant role; `GET /api/v1/admin/roles/{id}/placements` (`roles.view`) lists the places.
+
+- **Same rule as the move.** Both go through the pure `RolePlacementCalculator`, so every `canPlace` and `lockReason` matches the move's outcome (`RolePlacementParityTests`). The moved role passes the same checks as a rank update (system role fixed, `RoleManageAuthority`, `RoleRankRules.FindViolation`, verified holders when raised).
+- **Making room.** The server shifts only whole levels whose every role the caller manages, below the caller's level and above the lowest (system, platform, lowest-level and unmanageable roles stay fixed), down first and up only if every raised role's holders are verified. A shift never reorders or merges levels: the order is re-checked on the catalog the attempt read, and every role the move writes is re-checked against its stored row before saving.
+- **One transaction.** The move runs in one serializable transaction with a single save that writes every changed role's concurrency stamp, so a concurrent assignment or re-rank of those roles conflicts; if the roles keep changing it fails with `roles_position_conflict` and nothing changes. Every changed role is audited, without PII.
+- **Known limitation.** A rank set by role create or update is not serializable and can interleave with a move; when it changes a role the move does not write, the two may end up on one level. Each change still passes every rule on its own, so no one gains authority they could not already grant.
+
+### User role-assignment read model
+
+`GET /api/v1/admin/users/{id}/role-assignment` (`users.view`) reports what the caller may do with one user's roles and account: the rank `relation`, both ranks, the caller's and the user's highest roles, `canManage`, `canAssignRoles`, `canManageTwoFactor`, `canViewAuditTrail`, `currentRoles` (`canRemove`, `lockReason`) and `assignableRoles` (`canAssign`, `lockReason`, `missingPermissions`).
+
+- **Same rule as the mutations.** Flags come from `UserAssignmentAuthority`, which the assign and remove endpoints enforce (`RoleAuthorityParityTests`).
+- **Caller's authority, server-side.** Every permission it reflects is the caller's, resolved in the current tenant scope, never read from token claims. An unresolved tenant scope fails closed: no roles, rank 0, everything locked.
+- **Catalog visibility.** `users.assign_roles` implies seeing the catalog's ids, names, ranks, scopes and system flags in `assignableRoles` (empty without it). `missingPermissions` names a role's permissions, so it is filled only for callers who also hold `roles.view`; otherwise only the reason is reported.
+- **No PII.** No name, email or phone in the response.
+- **Lockout stays mutation-only.** `admin_last_role_holder` is never pre-checked, because a pre-check would race the serializable lockout guard.
+- **Uncached, never logs.**
+
+<!-- @end -->
+<!-- @end -->
+### Actors in logs
+
+<!-- @feature jobs -->
+- **Request events.** Once a request reaches authentication, its completion event and every event in the request's async flow carry `ActorScope` (`user` or `anonymous`) and, when authenticated, `UserId`. Recurring job events carry `ActorScope` `system`. Email and username are never added; an architecture test pins this.
+<!-- @end -->
+<!-- @feature !jobs -->
+- **Request events.** Once a request reaches authentication, its completion event and every event in the request's async flow carry `ActorScope` (`user` or `anonymous`) and, when authenticated, `UserId`. Email and username are never added; an architecture test pins this.
+<!-- @end -->
+<!-- @feature auth -->
+<!-- @feature oauth -->
+- **Untagged events.** Events written upstream are not tagged, such as the unhandled-exception error (the completion event carries that exception with the same request id and trace id). Work outside the async flow is not tagged either: HybridCache cache-miss fetches (current user, OAuth credentials) lack the tags, request id and trace id.
+<!-- @end -->
+<!-- @feature !oauth -->
+- **Untagged events.** Events written upstream are not tagged, such as the unhandled-exception error (the completion event carries that exception with the same request id and trace id). Work outside the async flow is not tagged either: HybridCache cache-miss fetches (current user) lack the tags, request id and trace id.
+<!-- @end -->
+<!-- @end -->
+<!-- @feature !auth -->
+<!-- @feature oauth -->
+- **Untagged events.** Events written upstream are not tagged, such as the unhandled-exception error (the completion event carries that exception with the same request id and trace id).
+<!-- @end -->
+<!-- @feature !oauth -->
+- **Untagged events.** Events written upstream are not tagged, such as the unhandled-exception error (the completion event carries that exception with the same request id and trace id).
+<!-- @end -->
+<!-- @end -->
+- **Naming other users.** `{UserId}` is only the actor. An admin action's target, or the account in an anonymous flow such as token refresh, is `{TargetUserId}`. A failed audit write names its event's user as `{AuditUserId}` (the targeted account on an anonymous sign-in failure).
+- **Where they show.** Structured properties exported to OpenTelemetry; the console line shows only the message.
+
+<!-- @feature auth -->
+### Multitenancy seam
+
+<!-- @feature admin -->
+The app runs as a single tenant, but a tenancy layer can scope authority at a few sites without changing their callers. Status and roadmap: [Multitenancy](multitenancy.md). Every authority decision goes through one of these sites:
+<!-- @end -->
+<!-- @feature !admin -->
+The app runs as a single tenant, but a tenancy layer can scope authority at a few sites without changing their callers. Every authority decision goes through one of these sites:
+<!-- @end -->
+
+| Site | Decides |
+|---|---|
+| `IRoleAuthorityResolver` | A user's roles, rank and permissions in a `TenantScope`, joining assignments to roles by id, never by name. Read by tokens, `/users/me`, hierarchy checks, the escalation guard and role management. Scopes other than single-tenant or system resolve no authority. |
+| `RolePermissionPolicy.Effective` | Which stored claims grant anything: defined permissions the role's scope allows. A stored `*` or unknown value grants nothing. |
+<!-- @feature admin -->
+| Escalation guards | `PermissionEscalationGuard` (grant only what you hold); the user assignment rule in `UserAssignmentAuthority` (act only on users you outrank, assign only roles below you whose permissions you hold), which `AdminService` enforces on every user mutation; the role authority rule in `RoleManageAuthority`, which `RoleManagementService` enforces on every role mutation. |
+<!-- @end -->
+<!-- @feature admin -->
+| Role read models | What the caller may do with each role (`GET /api/v1/admin/roles`, `GET /api/v1/admin/roles/{id}`), the caller's own rank and rank range (`GET /api/v1/admin/roles/authority`), what the caller may do with one user's roles and account (`GET /api/v1/admin/users/{id}/role-assignment`) and where the caller may move a role (`GET /api/v1/admin/roles/{id}/placements`). Read-only projections of `RoleManageAuthority`, `UserAssignmentAuthority`, `RoleRankRules` and `RolePlacementCalculator` over the resolver's authority (the caller's and the user's) in the current scope, never a separate rule. The role catalog they list comes from one loader, `RoleCatalogReader`, the one place its tenant filter goes; role detail and the role and user mutations load roles themselves, except the role move, which reads the whole catalog through the same loader ([roadmap](multitenancy.md#roadmap) step 5). |
+<!-- @end -->
+| `IPlatformOperatorGuard` | The lockout invariant, checked before and after the change in one serializable transaction (self-delete, admin delete, role removal). |
+| `PermissionEvaluator` | Whether held claims cover a required permission, honoring the wildcard. |
+
+Rules across them:
+
+- **One operator test.** `RoleAuthorityRules.IsPlatformOperatorRole` (`Platform` scope and `GrantsAllPermissions`) is the only definition; `GrantsAllPermissions` alone grants nothing.
+- **Scopes are asymmetric.** A platform permission is effective only on a platform role; a tenant permission works on either. Platform scope stays global; tenant scope becomes per tenant.
+- **Wildcard.** `*` is synthesized only for the operator role and never stored. Only the access token carries it: `/users/me` expands it and no role response contains it, so the frontend's exact-match check never sees it.
+- **Rank.** A user's rank is the highest across all their roles, platform and tenant, and every comparison reads it.
+<!-- @feature admin -->
+- **User audit trail.** `GET /api/v1/admin/users/{id}/audit` (`users.view`) returns 404 (`admin_user_not_found`) for an unknown or deleted user, always allows your own trail, and otherwise requires a rank strictly above the user's (403, `admin_hierarchy_insufficient`).
+<!-- @end -->
+<!-- @feature admin -->
+- **System role permission sets.** Editing `Admin` and `User` permission sets is documented as a platform action, but today only the role management rule governs it, so an `Admin` with `roles.manage` can still edit `User`.
+<!-- @end -->
+- **Operator elevation.** Today the wildcard covers every permission and a platform rank outranks every tenant role.
+- **No ad-hoc operator bypass.** No authority decision checks a role name or lets the operator skip a check, and `UserAuthority` has no "is operator" flag.
+
+<!-- @feature admin -->
+Planned design for system role permission sets and operator elevation: [Multitenancy roadmap](multitenancy.md#roadmap).
+<!-- @end -->
+
+<!-- @end -->
+<!-- @end -->
+---
+
+Back to the [README](../README.md) / [docs index](../README.md#documentation).

@@ -16,6 +16,9 @@
 	let { data }: { data: PageData } = $props();
 
 	let piiMasked = $derived(!hasPermission(data.user, Permissions.Users.ViewPii));
+	// Without the role assignment the fetch is attempted, so the server's answer (a 403 or the
+	// trail) decides what the card shows.
+	let canViewAuditTrail = $derived(data.assignment?.canViewAuditTrail ?? true);
 
 	let displayName = $derived(
 		data.adminUser?.firstName || data.adminUser?.lastName
@@ -48,17 +51,12 @@
 	<Separator />
 
 	{#if data.adminUser && data.user}
-		<UserDetailCards
-			user={data.adminUser}
-			roles={data.roles ?? []}
-			currentUser={data.user}
-			rolesLoadFailed={data.rolesLoadFailed}
-		/>
+		<UserDetailCards user={data.adminUser} assignment={data.assignment} currentUser={data.user} />
 	{/if}
 
 	<!-- @feature audit -->
 	{#if data.adminUser}
-		<AuditTrailCard userId={data.adminUser.id ?? ''} />
+		<AuditTrailCard userId={data.adminUser.id ?? ''} canView={canViewAuditTrail} />
 	{/if}
 	<!-- @end -->
 </div>

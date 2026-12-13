@@ -74,8 +74,8 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IRecurringJobDefinition>(sp =>
                 sp.GetRequiredService<ExpiredEmailTokenCleanupJob>());
             // @end
-
             // @feature 2fa
+
             services.AddScoped<ExpiredTwoFactorChallengeCleanupJob>();
             services.AddScoped<IRecurringJobDefinition>(sp =>
                 sp.GetRequiredService<ExpiredTwoFactorChallengeCleanupJob>());
@@ -85,6 +85,8 @@ public static class ServiceCollectionExtensions
             // Example: backgroundJobClient.Enqueue<ExampleFireAndForgetJob>(job => job.ExecuteAsync("hello"));
             services.AddScoped<ExampleFireAndForgetJob>();
 
+            // One instance per process: its semaphore stripes serialize this process, its advisory lock all instances
+            services.AddSingleton<IJobMutationLock>(new JobMutationLock(connectionString));
             services.AddScoped<IJobManagementService, JobManagementService>();
 
             return services;

@@ -113,13 +113,17 @@ public class JobsControllerTests : IClassFixture<CustomWebApplicationFactory>, I
     [Fact]
     public async Task TriggerJob_WithPermission_Returns204()
     {
-        _factory.JobManagementService.TriggerJobAsync("test-job")
+        // The caller id is the audit actor, so it must reach the service unchanged
+        var callerId = Guid.NewGuid();
+        _factory.JobManagementService.TriggerJobAsync(callerId, "test-job")
             .Returns(Result.Success());
 
         var response = await _client.SendAsync(
-            Post("/api/v1/admin/jobs/test-job/trigger", TestAuth.WithPermissions(AppPermissions.Jobs.Manage)));
+            Post("/api/v1/admin/jobs/test-job/trigger",
+                TestAuth.WithUserAndPermissions(callerId, AppPermissions.Jobs.Manage)));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _factory.JobManagementService.Received(1).TriggerJobAsync(callerId, "test-job");
     }
 
     [Fact]
@@ -138,13 +142,30 @@ public class JobsControllerTests : IClassFixture<CustomWebApplicationFactory>, I
     [Fact]
     public async Task RemoveJob_WithPermission_Returns204()
     {
-        _factory.JobManagementService.RemoveJobAsync("test-job")
+        var callerId = Guid.NewGuid();
+        _factory.JobManagementService.RemoveJobAsync(callerId, "test-job")
             .Returns(Result.Success());
+
+        var response = await _client.SendAsync(
+            Delete("/api/v1/admin/jobs/test-job",
+                TestAuth.WithUserAndPermissions(callerId, AppPermissions.Jobs.Manage)));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _factory.JobManagementService.Received(1).RemoveJobAsync(callerId, "test-job");
+    }
+
+    [Fact]
+    public async Task RemoveJob_AlreadyRemoved_Returns404ProblemDetails()
+    {
+        // A second removal of a job (also one that waited for an overlapping removal) finds it gone
+        _factory.JobManagementService.RemoveJobAsync(Arg.Any<Guid>(), "test-job")
+            .Returns(Result.Failure(ErrorMessages.Jobs.NotFound, ErrorType.NotFound));
 
         var response = await _client.SendAsync(
             Delete("/api/v1/admin/jobs/test-job", TestAuth.WithPermissions(AppPermissions.Jobs.Manage)));
 
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await ProblemDetailsAssert.MatchesAsync(response, 404, ErrorMessages.Jobs.NotFound);
     }
 
     #endregion
@@ -154,13 +175,16 @@ public class JobsControllerTests : IClassFixture<CustomWebApplicationFactory>, I
     [Fact]
     public async Task PauseJob_WithPermission_Returns204()
     {
-        _factory.JobManagementService.PauseJobAsync("test-job")
+        var callerId = Guid.NewGuid();
+        _factory.JobManagementService.PauseJobAsync(callerId, "test-job")
             .Returns(Result.Success());
 
         var response = await _client.SendAsync(
-            Post("/api/v1/admin/jobs/test-job/pause", TestAuth.WithPermissions(AppPermissions.Jobs.Manage)));
+            Post("/api/v1/admin/jobs/test-job/pause",
+                TestAuth.WithUserAndPermissions(callerId, AppPermissions.Jobs.Manage)));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _factory.JobManagementService.Received(1).PauseJobAsync(callerId, "test-job");
     }
 
     #endregion
@@ -170,13 +194,16 @@ public class JobsControllerTests : IClassFixture<CustomWebApplicationFactory>, I
     [Fact]
     public async Task ResumeJob_WithPermission_Returns204()
     {
-        _factory.JobManagementService.ResumeJobAsync("test-job")
+        var callerId = Guid.NewGuid();
+        _factory.JobManagementService.ResumeJobAsync(callerId, "test-job")
             .Returns(Result.Success());
 
         var response = await _client.SendAsync(
-            Post("/api/v1/admin/jobs/test-job/resume", TestAuth.WithPermissions(AppPermissions.Jobs.Manage)));
+            Post("/api/v1/admin/jobs/test-job/resume",
+                TestAuth.WithUserAndPermissions(callerId, AppPermissions.Jobs.Manage)));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _factory.JobManagementService.Received(1).ResumeJobAsync(callerId, "test-job");
     }
 
     #endregion
@@ -186,19 +213,22 @@ public class JobsControllerTests : IClassFixture<CustomWebApplicationFactory>, I
     [Fact]
     public async Task RestoreJobs_WithPermission_Returns204()
     {
-        _factory.JobManagementService.RestoreJobsAsync()
+        var callerId = Guid.NewGuid();
+        _factory.JobManagementService.RestoreJobsAsync(callerId)
             .Returns(Result.Success());
 
         var response = await _client.SendAsync(
-            Post("/api/v1/admin/jobs/restore", TestAuth.WithPermissions(AppPermissions.Jobs.Manage)));
+            Post("/api/v1/admin/jobs/restore",
+                TestAuth.WithUserAndPermissions(callerId, AppPermissions.Jobs.Manage)));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        await _factory.JobManagementService.Received(1).RestoreJobsAsync(callerId);
     }
 
     [Fact]
     public async Task RestoreJobs_Failure_Returns400()
     {
-        _factory.JobManagementService.RestoreJobsAsync()
+        _factory.JobManagementService.RestoreJobsAsync(Arg.Any<Guid>())
             .Returns(Result.Failure(ErrorMessages.Jobs.RestoreFailed));
 
         var response = await _client.SendAsync(

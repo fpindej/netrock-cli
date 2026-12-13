@@ -8,7 +8,7 @@ export const featureDefinitions: Feature[] = [
 		description:
 			'Clean Architecture skeleton, Result pattern, health checks, PostgreSQL, Aspire orchestration',
 		details:
-			'Sets up a .NET 10 Web API with Clean Architecture layers (Domain, Application, Infrastructure, WebApi), the Result pattern for error handling, ProblemDetails (RFC 9457), health check endpoints, PostgreSQL with EF Core, Serilog structured logging, CORS, rate limiting, security headers, and .NET Aspire for local dev orchestration with OpenTelemetry.',
+			'Sets up a .NET 10 Web API with Clean Architecture layers (Domain, Application, Infrastructure, WebApi), the Result pattern for error handling, ProblemDetails (RFC 9457) with a stable error code on every response, health check endpoints, PostgreSQL with EF Core, Serilog structured logging with an ActorScope on every request log, CORS, rate limiting, security headers, architecture tests, and .NET Aspire for local dev orchestration with OpenTelemetry. Also ships GitHub Actions CI and Docker validation workflows, Dependabot, issue and PR templates, and project docs (architecture, development, security, before-you-ship, troubleshooting).',
 		dependencies: [],
 		required: true,
 		defaultEnabled: true,
@@ -29,9 +29,9 @@ export const featureDefinitions: Feature[] = [
 		id: 'auth',
 		name: 'Authentication',
 		description:
-			'Local login, registration, token refresh, user profile, email verification, password reset',
+			'Local login, registration, token refresh, roles and permissions, email verification, password reset',
 		details:
-			'Adds JWT-based authentication with access/refresh token flow, user registration with email verification, password reset via email links, user profile management, auth-specific email templates, and cookie-based token storage. Without this, all API endpoints are public.',
+			'Adds JWT-based authentication in HttpOnly cookies with refresh token rotation (reuse detection with a short grace window for concurrent refreshes), security stamp validation, user registration with email verification, password reset via email links, user profile management, and auth-specific email templates. Includes permission-based authorization with roles scoped to Tenant or Platform and ordered by gapped ranks (seeded at startup), PII masking, a persisted Data Protection key ring, and request logs tagged with the signed-in UserId. Without this, all API endpoints are public.',
 		dependencies: ['core', 'email'],
 		required: false,
 		defaultEnabled: true,
@@ -87,7 +87,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Background jobs',
 		description: 'Hangfire job scheduling with PostgreSQL storage',
 		details:
-			'Adds Hangfire for background job processing with PostgreSQL-backed storage. Includes fire-and-forget jobs, recurring job scheduling with cron expressions, an admin API for managing jobs (trigger, pause, resume, remove), and example recurring jobs for expired token cleanup.',
+			'Adds Hangfire for background job processing with PostgreSQL-backed storage. Includes fire-and-forget jobs, recurring job scheduling with cron expressions, an admin API for managing jobs (trigger, pause, resume, remove, restore) guarded by a per-job mutation lock, and example recurring jobs for expired token cleanup. With Audit trail selected, every platform job action is audited.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
@@ -96,9 +96,9 @@ export const featureDefinitions: Feature[] = [
 	{
 		id: 'file-storage',
 		name: 'File storage',
-		description: 'S3/MinIO file storage abstraction',
+		description: 'S3-compatible file storage abstraction',
 		details:
-			'Adds an S3-compatible file storage abstraction that works with AWS S3, MinIO, or any S3-compatible provider. Includes upload, download, and delete operations with configurable bucket and path prefix. Use MinIO locally via Aspire for zero-config dev setup.',
+			'Adds an S3-compatible file storage abstraction that works with AWS S3, RustFS, or any S3-compatible provider. Includes upload, download, and delete operations with configurable bucket and path prefix. Runs RustFS locally via Aspire for zero-config dev setup.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: false,
@@ -109,7 +109,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Avatar uploads',
 		description: 'User avatar upload with image processing',
 		details:
-			'Adds profile avatar upload with server-side image processing (resize, crop to square, format conversion). Avatars are stored via the file storage abstraction (S3/MinIO). Includes upload and remove endpoints with size and format validation.',
+			'Adds profile avatar upload with server-side image processing (resize, crop to square, format conversion). Avatars are stored as WebP via the file storage abstraction (S3-compatible). Includes upload and remove endpoints with size and format validation.',
 		dependencies: ['auth', 'file-storage'],
 		required: false,
 		defaultEnabled: false,
@@ -120,7 +120,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Audit trail',
 		description: 'Audit event logging for security-sensitive actions',
 		details:
-			'Adds an append-only audit log that records security-sensitive actions: logins, password changes, admin operations, account modifications, and more. Each event captures who performed the action, what was affected, and optional metadata. Viewable per-user in the admin panel.',
+			'Adds an append-only audit log that records security-sensitive actions: logins, password changes, admin operations, role changes, account modifications, and more. Each event captures who performed the action, what was affected (typed targets), the authority scope, and optional JSONB metadata. Viewable per-user in the admin panel.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
@@ -129,9 +129,9 @@ export const featureDefinitions: Feature[] = [
 	{
 		id: 'admin',
 		name: 'Admin panel',
-		description: 'User management, role management, system administration',
+		description: 'User management, role levels, platform administration',
 		details:
-			'Adds permission-based admin API endpoints for managing users (create, lock, unlock, delete, assign roles), roles (create, edit permissions, delete), and browsing audit logs. Includes a full admin UI in the frontend with data tables, detail views, and role permission editors.',
+			'Adds permission-based admin API endpoints for managing users (lock, unlock, delete, assign roles by level), custom roles (create, edit permissions, delete) and browsing audit logs. Roles are ordered levels: a placement API moves a role relative to others and the server picks the rank, and a per-user role-assignment view lists removable and assignable roles with lock reasons. Includes a full admin UI with Administration and Platform navigation, a role ladder with a Move dialog and drag and drop, data tables, and role permission editors.',
 		dependencies: ['auth', 'audit'],
 		required: false,
 		defaultEnabled: true,
@@ -142,7 +142,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'Aspire orchestration',
 		description: '.NET Aspire for local dev orchestration with OpenTelemetry',
 		details:
-			'Included in every project. Aspire orchestrates all services locally with a single command: PostgreSQL, the API, the frontend dev server, and dependencies like MinIO or MailPit. Includes OpenTelemetry for distributed tracing, metrics, and structured logging via the Aspire dashboard.',
+			'Included in every project. Aspire orchestrates all services locally with a single command: PostgreSQL, the API, the frontend dev server, and dependencies like RustFS or MailPit. Includes OpenTelemetry for distributed tracing, metrics, and structured logging via the Aspire dashboard.',
 		dependencies: ['core'],
 		required: true,
 		defaultEnabled: true,
@@ -152,9 +152,9 @@ export const featureDefinitions: Feature[] = [
 		id: 'claude',
 		name: 'Claude agent team',
 		description:
-			'CLAUDE.md, FILEMAP.md, 8 specialized agents, 5 rules files, and 4 lifecycle hooks for AI-assisted development',
+			'CLAUDE.md, FILEMAP.md, 7 agents, 3 path-scoped rules files, a ship-pr workflow, and 4 lifecycle hooks',
 		details:
-			'Adds project-specific Claude Code configuration: CLAUDE.md with project rules, delegation model, and conventions, FILEMAP.md for change impact tracking, 8 specialized agents (backend engineer, reviewers, test writer, etc.), 5 rules files (backend API, database, infrastructure, testing, frontend), and 4 lifecycle hooks for auto-formatting and safety gates.',
+			'Adds project-specific Claude Code configuration: CLAUDE.md with project rules and conventions, FILEMAP.md for change impact tracking, 7 agents (an engineer, backend, frontend, devops and security reviewers, a UX designer, and a tech writer), 3 path-scoped rules files (backend, frontend, infra), a ship-pr workflow, 4 lifecycle hooks for session checks, auto-formatting and safety gates, and settings.json wiring them. The frontend reviewer, UX designer and frontend rules ship only with the frontend; the security reviewer only with Authentication.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,
@@ -162,11 +162,10 @@ export const featureDefinitions: Feature[] = [
 	},
 	{
 		id: 'claude-skills',
-		name: 'Claude skills & conventions',
-		description:
-			'24 Claude Code skills, 3 convention references, permissions config, and skill assets for code generation',
+		name: 'Claude skills',
+		description: '20 Claude Code skills for verification, PRs, releases, and scaffolding',
 		details:
-			'Adds slash-command skills for common workflows: /verify, /address-review, adding permissions, background jobs, email templates, API endpoints, and more. Includes convention reference documents that agents auto-load for consistent code style, permission allow/deny lists for safe tool usage, and a local settings example for user overrides.',
+			'Adds 20 skills: /verify, /create-pr, /review-pr, /create-issue, /create-release, /review-dependabot, scaffolding for endpoints, entities, pages, permissions, background jobs, email templates, environment variables, rate limits, CI areas and Aspire dependencies, /polish-ui, /gen-types, file storage management, and the security conventions the security reviewer preloads. Skills tied to a feature ship only with it. Includes a local settings example for user overrides.',
 		dependencies: ['claude'],
 		required: false,
 		defaultEnabled: true,
@@ -177,7 +176,7 @@ export const featureDefinitions: Feature[] = [
 		name: 'SvelteKit frontend',
 		description: 'SvelteKit reference frontend that adapts to your selected features',
 		details:
-			'Adds a SvelteKit 5 frontend with Tailwind CSS, shadcn-svelte components, i18n (Paraglide), dark/light themes, and a responsive sidebar layout. Includes an API proxy, typed API client with openapi-typescript code generation, backend health monitoring, and keyboard shortcuts. Pages and components adapt to your selected features. Without auth, ships as a clean dashboard shell.',
+			'Adds a SvelteKit 5 frontend with Tailwind CSS, shadcn-svelte components, i18n (Paraglide), dark/light themes, and a responsive sidebar layout. Includes an API proxy, typed API client with openapi-typescript code generation, backend health monitoring, a command palette, keyboard shortcuts, and form drafts. Pages and components adapt to your selected features. Without auth, ships as a clean dashboard shell.',
 		dependencies: ['core'],
 		required: false,
 		defaultEnabled: true,

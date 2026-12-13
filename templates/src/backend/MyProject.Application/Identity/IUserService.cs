@@ -35,15 +35,8 @@ public interface IUserService
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <returns>A Result indicating success or failure.</returns>
     Task<Result> DeleteAccountAsync(DeleteAccountInput input, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets the roles for a specific user.
-    /// </summary>
-    /// <param name="userId">The user ID to get roles for.</param>
-    /// <returns>A list of role names.</returns>
-    Task<IList<string>> GetUserRolesAsync(Guid userId);
-
     // @feature avatars
+
     /// <summary>
     /// Uploads and processes an avatar image for the current user.
     /// </summary>

@@ -26,7 +26,7 @@
 	import { toast } from '$lib/components/ui/sonner';
 	import { loginSchema } from '$lib/schemas/auth';
 	import { superForm, defaults } from 'sveltekit-superforms';
-	import { zod4 as zod } from 'sveltekit-superforms/adapters';
+	import { zod } from 'sveltekit-superforms/adapters/zod4';
 
 	interface Props {
 		apiUrl?: string;
@@ -120,8 +120,8 @@
 		await invalidateAll();
 		await goto(resolve(routes.dashboard));
 	}
-
 	// @feature 2fa
+
 	function handleTwoFactorBack() {
 		requiresTwoFactor = false;
 		challengeToken = '';
@@ -150,8 +150,8 @@
 	<!-- @end -->
 		<div class="flex flex-col gap-6">
 			<div class="flex flex-col items-center gap-2 text-center">
-				<h1 class="text-2xl font-bold">
-					{m.auth_login_title({ name: m.app_name() })}
+				<h1 class="text-2xl font-bold tracking-tight">
+					{m.auth_login_title()}
 				</h1>
 				<p class="text-sm text-balance text-muted-foreground">
 					{m.auth_login_subtitle()}
@@ -225,8 +225,8 @@
 					{/if}
 				</Button>
 			</form>
-
 			<!-- @feature oauth -->
+
 			<OAuthProviderButtons />
 			<!-- @end -->
 

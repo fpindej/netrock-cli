@@ -1,6 +1,6 @@
 import { registerManifest } from '../features/manifest.js';
 
-/** Registers the file-storage feature manifest - S3/MinIO file storage with upload and download. */
+/** Registers the file-storage feature manifest - S3-compatible file storage (RustFS locally) with upload and download. */
 export function registerFileStorageManifest(): void {
 	registerManifest({
 		featureId: 'file-storage',

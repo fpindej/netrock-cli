@@ -42,7 +42,12 @@
 		cooldown: Cooldown;
 	}
 
+	// @feature 2fa
 	let { user, canManage, canManageTwoFactor, piiMasked, cooldown }: Props = $props();
+	// @end
+	// @feature !2fa
+	let { user, canManage, piiMasked, cooldown }: Props = $props();
+	// @end
 
 	let isVerifying = $state(false);
 	// @feature 2fa
@@ -68,8 +73,8 @@
 			});
 		}
 	}
-
 	// @feature 2fa
+
 	async function disableTwoFactor() {
 		isDisabling2fa = true;
 		const { response, error } = await browserClient.POST('/api/v1/admin/users/{id}/disable-2fa', {
@@ -177,8 +182,8 @@
 				</div>
 			{/if}
 		</InfoItem>
-
 		<!-- @feature 2fa -->
+
 		<InfoItem
 			icon={user.twoFactorEnabled ? ShieldCheck : ShieldOff}
 			label={m.admin_userDetail_twoFactorEnabled()}
@@ -207,17 +212,17 @@
 							</AlertDialog.Trigger>
 							<AlertDialog.Content>
 								<AlertDialog.Header>
-									<AlertDialog.Title
-										>{m.admin_userDetail_disable2faConfirmTitle()}</AlertDialog.Title
-									>
+									<AlertDialog.Title>
+										{m.admin_userDetail_disable2faConfirmTitle()}
+									</AlertDialog.Title>
 									<AlertDialog.Description>
 										{m.admin_userDetail_disable2faConfirmDescription()}
 									</AlertDialog.Description>
 								</AlertDialog.Header>
 								<div class="grid gap-2">
-									<Label for="disable-2fa-reason"
-										>{m.admin_userDetail_disable2faReasonLabel()}</Label
-									>
+									<Label for="disable-2fa-reason">
+										{m.admin_userDetail_disable2faReasonLabel()}
+									</Label>
 									<Textarea
 										id="disable-2fa-reason"
 										placeholder={m.admin_userDetail_disable2faReasonPlaceholder()}

@@ -5,12 +5,14 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { FieldError } from '$lib/components/common';
-	import { Loader2 } from '@lucide/svelte';
+	import { Info, Loader2 } from '@lucide/svelte';
 	import { browserClient, handleMutationError } from '$lib/api';
 	import { toast } from '$lib/components/ui/sonner';
 	import { invalidateAll } from '$app/navigation';
 	import { createCooldown, createFieldShakes } from '$lib/state';
+	import { buildCreateRoleBody } from '$lib/utils';
 	import * as m from '$lib/paraglide/messages';
+	import { roleAuthorityErrorMessages } from './role-errors';
 
 	interface Props {
 		open: boolean;
@@ -37,8 +39,9 @@
 		isCreating = true;
 		fieldErrors = {};
 
+		// No rank: every new role starts in No authority and is placed afterwards with Move.
 		const { response, error } = await browserClient.POST('/api/v1/admin/roles', {
-			body: { name: name.trim(), description: description.trim() || null }
+			body: buildCreateRoleBody({ name, description })
 		});
 
 		isCreating = false;
@@ -52,6 +55,7 @@
 			handleMutationError(response, error, {
 				cooldown,
 				fallback: m.admin_roles_createError(),
+				messagesByCode: roleAuthorityErrorMessages,
 				onValidationError(errors) {
 					fieldErrors = errors;
 					fieldShakes.triggerFields(Object.keys(errors));
@@ -95,6 +99,10 @@
 					/>
 					<FieldError id="role-description-error" message={fieldErrors.description} class="mt-1" />
 				</div>
+				<p class="flex items-start gap-2 text-sm text-muted-foreground">
+					<Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+					{m.admin_roles_createStartsInNoAuthority()}
+				</p>
 			</div>
 			<Dialog.Footer class="flex-col-reverse sm:flex-row">
 				<Button variant="outline" type="button" onclick={() => (open = false)}>

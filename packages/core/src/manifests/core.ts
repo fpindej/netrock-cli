@@ -7,8 +7,9 @@ export function registerCoreManifest(): void {
 		files: [
 			// Root
 			{ path: 'README.md', templated: true },
-			{ path: 'setup.sh', templated: true },
-			{ path: 'setup.ps1', templated: true },
+			{ path: 'LICENSE', templated: false },
+			{ path: 'setup.sh', templated: false },
+			{ path: 'setup.ps1', templated: false },
 
 			// Domain
 			{ path: 'src/backend/MyProject.Domain/Entities/BaseEntity.cs', templated: false },
@@ -25,11 +26,20 @@ export function registerCoreManifest(): void {
 
 			// Application
 			{ path: 'src/backend/MyProject.Application/MyProject.Application.csproj', templated: false },
-			{ path: 'src/backend/MyProject.Application/Persistence/IBaseEntityRepository.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.Application/Persistence/IBaseEntityRepository.cs',
+				templated: false
+			},
 
 			// Infrastructure - Persistence
-			{ path: 'src/backend/MyProject.Infrastructure/MyProject.Infrastructure.csproj', templated: true },
-			{ path: 'src/backend/MyProject.Infrastructure/Persistence/BaseEntityRepository.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.Infrastructure/MyProject.Infrastructure.csproj',
+				templated: true
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Persistence/BaseEntityRepository.cs',
+				templated: false
+			},
 			{
 				path: 'src/backend/MyProject.Infrastructure/Persistence/Configurations/BaseEntityConfiguration.cs',
 				templated: false
@@ -62,7 +72,10 @@ export function registerCoreManifest(): void {
 				path: 'src/backend/MyProject.Infrastructure/Persistence/Extensions/StringExtensions.cs',
 				templated: false
 			},
-			{ path: 'src/backend/MyProject.Infrastructure/Persistence/MyProjectDbContext.cs', templated: true },
+			{
+				path: 'src/backend/MyProject.Infrastructure/Persistence/MyProjectDbContext.cs',
+				templated: true
+			},
 
 			// Infrastructure - Logging
 			{ path: 'src/backend/MyProject.Infrastructure/Logging/Environments.cs', templated: false },
@@ -76,7 +89,10 @@ export function registerCoreManifest(): void {
 
 			// ServiceDefaults
 			{ path: 'src/backend/MyProject.ServiceDefaults/Extensions.cs', templated: false },
-			{ path: 'src/backend/MyProject.ServiceDefaults/MyProject.ServiceDefaults.csproj', templated: false },
+			{
+				path: 'src/backend/MyProject.ServiceDefaults/MyProject.ServiceDefaults.csproj',
+				templated: false
+			},
 
 			// WebApi - Core
 			{ path: 'src/backend/MyProject.WebApi/Program.cs', templated: true },
@@ -90,16 +106,25 @@ export function registerCoreManifest(): void {
 			// WebApi - Middlewares
 			{
 				path: 'src/backend/MyProject.WebApi/Middlewares/ExceptionHandlingMiddleware.cs',
+				templated: true
+			},
+			{
+				path: 'src/backend/MyProject.WebApi/Middlewares/OriginValidationMiddleware.cs',
 				templated: false
 			},
-			{ path: 'src/backend/MyProject.WebApi/Middlewares/OriginValidationMiddleware.cs', templated: false },
 
 			// WebApi - Extensions
 			{ path: 'src/backend/MyProject.WebApi/Extensions/CorsExtensions.cs', templated: false },
 			{ path: 'src/backend/MyProject.WebApi/Extensions/HealthCheckExtensions.cs', templated: true },
 			{ path: 'src/backend/MyProject.WebApi/Extensions/HostingExtensions.cs', templated: false },
-			{ path: 'src/backend/MyProject.WebApi/Extensions/RateLimiterExtensions.cs', templated: false },
-			{ path: 'src/backend/MyProject.WebApi/Extensions/SecurityHeaderExtensions.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.WebApi/Extensions/RateLimiterExtensions.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.WebApi/Extensions/SecurityHeaderExtensions.cs',
+				templated: false
+			},
 
 			// WebApi - OpenApi
 			{
@@ -216,7 +241,65 @@ export function registerCoreManifest(): void {
 			// Root config
 			{ path: 'global.json', templated: false },
 			{ path: '.gitignore', templated: false },
-			{ path: '.config/dotnet-tools.json', templated: false }
+			{ path: '.config/dotnet-tools.json', templated: false },
+
+			// Repository files (git, Docker, GitHub)
+			{ path: '.dockerignore', templated: false },
+			{ path: '.gitattributes', templated: false },
+			{ path: '.github/ISSUE_TEMPLATE/bug_report.yml', templated: true },
+			{ path: '.github/ISSUE_TEMPLATE/config.yml', templated: false },
+			{ path: '.github/ISSUE_TEMPLATE/feature_request.yml', templated: false },
+			{ path: '.github/PULL_REQUEST_TEMPLATE.md', templated: true },
+			{ path: '.github/dependabot.yml', templated: true },
+			{ path: '.github/workflows/ci.yml', templated: true },
+			{ path: '.github/workflows/docker.yml', templated: true },
+			{ path: 'CONTRIBUTING.md', templated: true },
+			{ path: 'SECURITY.md', templated: true },
+
+			// Docs
+			{ path: 'docs/architecture.md', templated: true },
+			{ path: 'docs/before-you-ship.md', templated: true },
+			{ path: 'docs/development.md', templated: true },
+			{ path: 'docs/features.md', templated: true },
+			{ path: 'docs/security.md', templated: true },
+			{ path: 'docs/troubleshooting.md', templated: true },
+
+			// Tenancy seam
+			{ path: 'src/backend/MyProject.Application/Tenancy/ITenantContext.cs', templated: false },
+			{ path: 'src/backend/MyProject.Application/Tenancy/TenantScope.cs', templated: false },
+			{ path: 'src/backend/MyProject.Application/Tenancy/TenantScopeKind.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.Infrastructure/Tenancy/Extensions/ServiceCollectionExtensions.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.Infrastructure/Tenancy/ITenantScopeSetter.cs',
+				templated: false
+			},
+			{ path: 'src/backend/MyProject.Infrastructure/Tenancy/TenantContext.cs', templated: false },
+
+			// Logging and OpenAPI
+			{ path: 'src/backend/MyProject.Infrastructure/Logging/ActorScopes.cs', templated: false },
+			{
+				path: 'src/backend/MyProject.Infrastructure/Logging/LogPropertyNames.cs',
+				templated: false
+			},
+			{
+				path: 'src/backend/MyProject.WebApi/Features/OpenApi/Transformers/NullableReferenceDescriptionTransformer.cs',
+				templated: false
+			},
+
+			// Tests - Core
+			{
+				path: 'src/backend/tests/MyProject.Architecture.Tests/BootstrapLoggerTests.cs',
+				templated: true
+			},
+			{ path: 'src/backend/tests/MyProject.Architecture.Tests/IlScanner.cs', templated: false },
+			{ path: 'src/backend/tests/MyProject.Architecture.Tests/TenancyTests.cs', templated: true },
+			{
+				path: 'src/backend/tests/MyProject.Unit.Tests/Application/TenantScopeTests.cs',
+				templated: false
+			}
 		]
 	});
 }
