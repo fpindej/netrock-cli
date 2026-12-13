@@ -1,6 +1,6 @@
 ---
 <!-- @feature admin -->
-description: Throttle an endpoint or protect it from abuse with a new rate limit policy (429) - RateLimitPolicies.cs, RateLimitingOptions.cs, RateLimiterExtensions.cs and the appsettings files. State-changing admin and job endpoints reuse AdminMutations instead.
+description: Throttle an endpoint or protect it from abuse with a new rate limit policy (429) - RateLimitPolicies.cs, RateLimitingOptions.cs, RateLimiterExtensions.cs and the appsettings files. State-changing admin<!-- @feature jobs --> and job<!-- @end --> endpoints reuse AdminMutations instead.
 <!-- @end -->
 <!-- @feature !admin -->
 description: Throttle an endpoint or protect it from abuse with a new rate limit policy (429) - RateLimitPolicies.cs, RateLimitingOptions.cs, RateLimiterExtensions.cs and the appsettings files.
@@ -9,7 +9,7 @@ user-invocable: true
 ---
 
 <!-- @feature admin -->
-State-changing admin and job endpoints reuse `RateLimitPolicies.AdminMutations`; add a new policy only for a different audience or budget.
+State-changing admin<!-- @feature jobs --> and job<!-- @end --> endpoints reuse `RateLimitPolicies.AdminMutations`; add a new policy only for a different audience or budget.
 
 <!-- @end -->
 <!-- @feature admin -->

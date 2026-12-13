@@ -63,7 +63,7 @@ internal class OrderConfiguration : BaseEntityConfiguration<Order>
 ## Couplings
 
 - Add `DbSet<T>` to `src/backend/MyProject.Infrastructure/Persistence/MyProjectDbContext.cs`.
-- Use the default `public` schema. Named schemas are only for the existing groups (`auth`, `audit`, `hangfire`).
+- Use the default `public` schema.<!-- @feature auth --> Named schemas are only for the existing groups (<!-- @end --><!-- @feature !auth+audit --> Named schemas are only for the existing groups (<!-- @end --><!-- @feature !auth+!audit+jobs --> Named schemas are only for the existing groups (<!-- @end --><!-- @feature auth -->`auth`<!-- @end --><!-- @feature auth+audit -->, <!-- @end --><!-- @feature audit -->`audit`<!-- @end --><!-- @feature auth+jobs -->, <!-- @end --><!-- @feature !auth+audit+jobs -->, <!-- @end --><!-- @feature jobs -->`hangfire`<!-- @end --><!-- @feature auth -->).<!-- @end --><!-- @feature !auth+audit -->).<!-- @end --><!-- @feature !auth+!audit+jobs -->).<!-- @end -->
 - Use `IBaseEntityRepository<T>` (open-generic registration) unless the entity needs a custom repository.
 - Client-facing failures get `Error` entries in `src/backend/MyProject.Shared/ErrorMessages.cs`. The code is `{nested_class}_{field_name}` in snake_case; `ErrorMessagesTests` enforces the format and global uniqueness.
 <!-- @feature auth -->

@@ -1,5 +1,5 @@
 ---
-description: Review a Dependabot PR (NuGet, npm or GitHub Actions) in a disposable worktree and give a SAFE TO MERGE / NEEDS MANUAL REVIEW / DO NOT MERGE verdict, applying the project's LTS-only .NET policy. Use when a Dependabot PR is opened or when asked whether a dependency bump is safe.
+description: Review a Dependabot PR (NuGet<!-- @feature frontend -->, npm<!-- @end --> or GitHub Actions) in a disposable worktree and give a SAFE TO MERGE / NEEDS MANUAL REVIEW / DO NOT MERGE verdict, applying the project's LTS-only .NET policy. Use when a Dependabot PR is opened or when asked whether a dependency bump is safe.
 context: fork
 agent: Explore
 allowed-tools: Read, Glob, Grep, Bash, WebFetch
@@ -67,7 +67,7 @@ This skill builds and tests PR code locally, which executes it (MSBuild targets,
 ## Dependabot Review: #{n} {package or group} {old} -> {new}
 
 **Bump type**: patch / minor / major (per package for groups)
-**Scope**: backend / frontend / actions
+**Scope**: backend / <!-- @feature frontend -->frontend / <!-- @end -->actions
 **Dependency type**: production / dev-only
 **Test result**: PASS / FAIL (counts per suite) / not applicable
 

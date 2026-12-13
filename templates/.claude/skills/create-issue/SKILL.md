@@ -1,11 +1,11 @@
 ---
-description: File a GitHub issue with a Conventional Commit title and labels, split into linked sub-issues when the work crosses backend and frontend or has independent deliverables. Use when asked to file, open or create an issue, or to record a follow-up.
+description: File a GitHub issue with a Conventional Commit title and labels, split into linked sub-issues when the work <!-- @feature frontend -->crosses backend and frontend or <!-- @end -->has independent deliverables. Use when asked to file, open or create an issue, or to record a follow-up.
 ---
 
 1. Title: `type(scope): description`, with type `feat`, `fix`, `refactor`, `chore` or `docs`.
 2. Body: problem, proposed approach, affected files or areas.
 3. Labels, all that fit: `backend`, `frontend`, `security`, `feature`, `bug`, `documentation`.
-4. Split into sub-issues when the work crosses backend and frontend or has independent deliverables; keep small, tightly coupled work in one issue. Linking needs the numeric id, and the argument order below matches the `gh api` allowlist entries in `.claude/settings.json`:
+4. Split into sub-issues when the work <!-- @feature frontend -->crosses backend and frontend or <!-- @end -->has independent deliverables; keep small, tightly coupled work in one issue. Linking needs the numeric id, and the argument order below matches the `gh api` allowlist entries in `.claude/settings.json`:
    ```bash
    gh issue create --title "..." --body "..." --label "..."
    gh api --method GET /repos/{owner}/{repo}/issues/{sub_number} --jq '.id'

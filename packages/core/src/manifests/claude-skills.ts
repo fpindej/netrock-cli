@@ -12,7 +12,7 @@ export function registerClaudeSkillsManifest(): void {
 
 			// Workflow skills
 			{ path: '.claude/skills/verify/SKILL.md', templated: true },
-			{ path: '.claude/skills/create-issue/SKILL.md', templated: false },
+			{ path: '.claude/skills/create-issue/SKILL.md', templated: true },
 			{ path: '.claude/skills/create-pr/SKILL.md', templated: false },
 			{ path: '.claude/skills/create-release/SKILL.md', templated: true },
 			{ path: '.claude/skills/review-pr/SKILL.md', templated: true },
