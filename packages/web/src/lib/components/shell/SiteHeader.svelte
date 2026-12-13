@@ -124,7 +124,6 @@
 		height: 56px;
 		background-color: color-mix(in srgb, var(--color-bg) 85%, transparent);
 		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
 	}
 
 	@supports not (backdrop-filter: blur(1px)) {

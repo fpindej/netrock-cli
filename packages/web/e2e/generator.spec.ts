@@ -294,8 +294,9 @@ test.describe('sticky chrome', () => {
 		await expect
 			.poll(async () => Math.round((await page.locator('#project-panel').boundingBox())?.y ?? 0))
 			.toBe(72);
-		const header = await page.locator('body > div > header, header').first().boundingBox();
-		expect(header?.height).toBe(56);
+		const header = page.locator('header').first();
+		expect((await header.boundingBox())?.height).toBe(56);
+		expect(await header.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('blur(8px)');
 	});
 
 	test('short landscape: 48px header, panel and bar not sticky', async ({ page }) => {

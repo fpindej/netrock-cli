@@ -40,7 +40,6 @@
 		padding-bottom: env(safe-area-inset-bottom, 0px);
 		background-color: color-mix(in srgb, var(--color-surface) 92%, transparent);
 		backdrop-filter: blur(8px);
-		-webkit-backdrop-filter: blur(8px);
 	}
 
 	@supports not (backdrop-filter: blur(1px)) {
