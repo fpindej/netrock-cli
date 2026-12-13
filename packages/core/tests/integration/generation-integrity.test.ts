@@ -243,7 +243,7 @@ describe('FILEMAP references', () => {
 		return generateProject(
 			{
 				projectName: 'MyProject',
-				features: resolveFeatures(new Set([...features, 'claude', 'claude-skills'] as FeatureId[])),
+				features: resolveFeatures(new Set([...features, 'claude'] as FeatureId[])),
 				featureOptions: allOptions
 			},
 			source
