@@ -126,6 +126,8 @@ describe('validateProjectName', () => {
 	it('rejects the template placeholder', () => {
 		expect(validateProjectName('MyProject')).not.toBeNull();
 		expect(validateProjectName('my-project')).not.toBeNull();
+		expect(validateProjectName('Myproject')).not.toBeNull();
+		expect(validateProjectName('MYPROJECT')).not.toBeNull();
 	});
 });
 
@@ -155,6 +157,14 @@ describe('substituteNamespace', () => {
 		const names = deriveNames('MyAPI');
 		expect(substituteNamespace('MyProject.Api myproject', names)).toBe('MyAPI.Api myapi');
 	});
+
+	it('does not re-match a name that contains myproject', () => {
+		const names = deriveNames('Acmemyproject');
+		expect(validateProjectName('Acmemyproject')).toBeNull();
+		expect(substituteNamespace('namespace MyProject.WebApi; db myproject', names)).toBe(
+			'namespace Acmemyproject.WebApi; db acmemyproject'
+		);
+	});
 });
 
 describe('substitutePathNamespace', () => {
@@ -168,5 +178,11 @@ describe('substitutePathNamespace', () => {
 		const names = deriveNames('cool-app');
 		const result = substitutePathNamespace('deploy/myproject/docker-compose.yml', names);
 		expect(result).toBe('deploy/coolapp/docker-compose.yml');
+	});
+
+	it('does not re-match a name that contains myproject', () => {
+		const names = deriveNames('Acmemyproject');
+		const result = substitutePathNamespace('src/backend/MyProject.WebApi/myproject.txt', names);
+		expect(result).toBe('src/backend/Acmemyproject.WebApi/acmemyproject.txt');
 	});
 });

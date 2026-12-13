@@ -100,21 +100,24 @@ export function validateProjectName(input: string): string | null {
 	if (RESERVED_PROJECT_NAMES.includes(pascalCase)) {
 		return `${pascalCase} collides with a .NET type name; pick another name`;
 	}
-	if (pascalCase === 'MyProject') return 'MyProject is the template placeholder; pick another name';
+	if (pascalCase.toLowerCase() === 'myproject') {
+		return 'MyProject is the template placeholder; pick another name';
+	}
 	return null;
 }
 
 /**
  * Replaces the template placeholder namespace with the project name, exactly
- * like netrock's init: `MyProject` becomes the PascalCase name and
- * `myproject` its lowercase form.
+ * like netrock's init: `myproject` becomes the lowercase name first, then
+ * `MyProject` the PascalCase name. That order never re-matches text written
+ * by the first pass, even when the name itself contains `myproject`.
  *
  * @param content - The template file content
  * @param names - The derived project name formats
  * @returns Content with all placeholders replaced
  */
 export function substituteNamespace(content: string, names: ProjectNames): string {
-	return content.replaceAll('MyProject', names.pascalCase).replaceAll('myproject', names.lowercase);
+	return content.replaceAll('myproject', names.lowercase).replaceAll('MyProject', names.pascalCase);
 }
 
 /**
@@ -126,6 +129,6 @@ export function substituteNamespace(content: string, names: ProjectNames): strin
  */
 export function substitutePathNamespace(filePath: string, names: ProjectNames): string {
 	return filePath
-		.replaceAll('MyProject', names.pascalCase)
-		.replaceAll('myproject', names.lowercase);
+		.replaceAll('myproject', names.lowercase)
+		.replaceAll('MyProject', names.pascalCase);
 }
